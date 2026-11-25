@@ -208,8 +208,9 @@ curl -X PUT $BASE/pokemon/$POKEMON/location -H 'Content-Type: application/json' 
 curl -X POST $BASE/pokemon/$POKEMON/evolutions -H 'Content-Type: application/json' -d '{"targetSpecies": "gyarados"}'
 ```
 
-**Errores.** Siempre [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) (`application/problem+json`), con un `code`
-estable para que el cliente no dependa del texto:
+**Errores.** Siempre [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) (`application/problem+json`). Los de la tabla
+llevan un `code` estable para que el cliente no dependa del texto. Los que resuelve el framework (ruta inexistente, 405,
+415) no lo llevan: alcanza con el estado.
 
 ```json
 {
@@ -224,7 +225,7 @@ estable para que el cliente no dependa del texto:
 
 | Estado | Cuándo | Códigos |
 |--------|--------|---------|
-| 400 | Payload o parámetros mal formados. Incluye `errors` por campo | `MALFORMED_REQUEST` |
+| 400 | Payload o parámetros mal formados. Cuando el JSON se pudo leer, incluye `errors` por campo | `MALFORMED_REQUEST` |
 | 404 | El entrenador no tiene ese Pokémon | `POKEMON_NOT_FOUND` |
 | 409 | Estado actual incompatible | `STORAGE_FULL`, `TEAM_FULL`, `BOX_FULL`, `SLOT_OCCUPIED`, `CONCURRENT_UPDATE` |
 | 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `MISSING_ORIGIN_LOCATION`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
@@ -269,8 +270,13 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 
 | Tema | Decisión |
 |------|----------|
-| **IVs** ("6 estadísticas arrancando desde el valor 1 + genética de 0 a 31") | Las stats base son de la especie y vienen de PokéAPI. Los IVs (0–31) son el componente genético de cada ejemplar. |
+| **IVs** ("6 estadísticas arrancando desde el valor 1 + genética de 0 a 31") | Las stats base son de la especie y vienen de PokéAPI. Los IVs (0–31) son el componente genético de cada ejemplar. El "desde 1" describe las stats base: no las elige el cliente ni se guardan, así que se confía en PokéAPI y no se validan. Las stats finales se calculan en la vista del equipo, la única que combina el ejemplar con su especie. |
 | **Límites** | Equipo 6, como en los juegos. Baúl 30, el tamaño de una caja. Ambos configurables. Si se reduce un límite, nadie pierde Pokémon: solo se bloquean nuevos ingresos. |
+| **Equipo y baúl llenos** | No se puede mover entre ambos: hay que tener un lugar libre. El enunciado pide trasladar, no intercambiar. Un intercambio atómico sería la primera operación a agregar; requiere hacer diferible la constraint del slot. |
+| **Historial** | Es la metadata de captura (OT, Pokéball, fecha, nivel y ubicación), que la evolución no toca. Las especies anteriores no se guardan. Si hicieran falta, sería una tabla de evoluciones propia: no cambia el ejemplar. |
+| **Fecha de captura** | La informa el cliente, porque permite cargar capturas pasadas, y solo se rechaza el futuro. A diferencia del OT, no da derechos sobre el ejemplar. |
+| **Set de movimientos** | De 1 a 4, sin repetir. El enunciado solo fija el máximo: el mínimo es como en los juegos. Se valida que la especie pueda aprenderlos por algún método, sin mirar el nivel. |
+| **Objeto equipado** | Cualquier ítem que exista en PokéAPI. No se valida si tiene sentido equiparlo. |
 | **Entrenador** | Se crea implícitamente en su primera captura. Sin autenticación, `trainerId` viene en el path. Un entrenador desconocido tiene equipo y baúl vacíos (200). |
 | **Equipo vacío** | Permitido: el enunciado no lo prohíbe. |
 | **OT** | Es quien captura, no un dato del request: así no se puede falsificar, y queda separado del dueño actual si en el futuro hay intercambios. |
@@ -309,7 +315,7 @@ Ejemplo: agregar "liberar un Pokémon".
 
 1. **Regla.** Escribí el test en `TrainerTest` y después `trainer.release(pokemonId)`. Las reglas viven en el dominio, no en el caso de uso.
 2. **Puerto**, solo si hace falta algo nuevo del exterior. Por ejemplo `PokemonRepository.remove(id)`, con su implementación en `R2dbcPokemonRepository` y su test en `PersistenceTest`. Actualizá también el fake de `application/port`.
-3. **Caso de uso.** `ReleasePokemon` en `application/usecase`, sin Spring, con su test sobre los fakes. Si modifica datos, usá `unitOfWork.execute(...)` y **volvé a leer adentro** todo lo que vas a modificar: el bloque puede repetirse.
+3. **Caso de uso.** `ReleasePokemon` en `application/usecase`, sin Spring, con su test sobre los fakes. Si modifica datos, usá `unitOfWork.execute(...)` y **volvé a leer adentro** todo lo que vas a modificar: el bloque puede repetirse. Acá, primero `trainers.save(trainer)`, que quita de `storage` lo que el entrenador ya no tiene, y después `remove`: la clave foránea exige ese orden.
 4. **Bean.** Declaralo en `UseCaseConfiguration`.
 5. **Endpoint.** Método en `PokemonController`, DTOs en el mismo paquete, y test en `*ApiTest`. Documentá los errores con `@Problem`.
 6. **Errores.** Usá `RuleViolationException` con un código nuevo (422) o extendé `StorageConflictException` (409). El handler no cambia.
@@ -332,7 +338,7 @@ Ejemplo: agregar "liberar un Pokémon".
 |-------------|------------------|
 | Spring MVC + virtual threads (Java 21) | Código más simple, y una muy buena opción para un servicio nuevo desde cero. Pero la librería base ya es reactiva, así que WebFlux evita bloquear en cada llamada. Como el dominio no conoce Reactor, migrar afectaría solo a los bordes. |
 | Spring Boot 4 | Se eligió la última 3.x. Saltar a 4 implica Jackson 3, y la librería está construida sobre los codecs de Jackson 2. Sería la próxima migración. |
-| Formas regionales, intercambio y liberación de Pokémon | Fuera del enunciado. El OT ya está separado del dueño, así que el intercambio no cambia el modelo. |
+| Formas regionales, intercambio y liberación de Pokémon | Fuera del enunciado. El OT ya está separado del dueño, así que el intercambio no cambia el modelo: alcanza con guardar primero a quien entrega y después a quien recibe. |
 | MongoDB reactivo | El ejemplar encaja bien como documento, pero los límites y slots se protegen mejor con constraints y transacciones relacionales. |
 | Redis como caché distribuida | Con una instancia alcanza Caffeine. Con varias, evita que cada una caliente su caché. |
 | JWT | Fuera de alcance. El `trainerId` saldría del token en vez del path. |

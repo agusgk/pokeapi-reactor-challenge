@@ -14,8 +14,8 @@ son cálculos en memoria: no hay nada que esperar.
 - `GetActiveTeam` pide las especies en paralelo con `flatMap` y sin repetir: seis Pikachu son un solo pedido.
 
 ## Alternativas
-- **Spring MVC + virtual threads:** más simple de leer y depurar. Se descartó porque la librería ya es reactiva y
-  el enunciado propone Reactor. El dominio no cambiaría al migrar.
+- **Spring MVC + virtual threads:** más simple de leer y depurar. Se descartó porque la librería heredada ya es
+  reactiva, y es la base que propone el enunciado. El dominio no cambiaría al migrar.
 - **Reactor también en el dominio:** contamina las reglas con un detalle técnico y complica los tests.
 
 ## Consecuencias

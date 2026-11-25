@@ -4,7 +4,7 @@ Relevamiento hecho sobre el commit `d6d372b` antes de modificar nada. Línea de 
 original pasa completa con JDK 11. Además se deserializó una respuesta real de cada uno de los 45
 endpoints registrados usando el decoder de la propia librería.
 
-## Bugs informados, verificados
+## Bugs conocidos de antemano, verificados
 
 | # | Hallazgo | Verificación |
 |---|----------|--------------|
