@@ -33,8 +33,8 @@ public class ReactiveCachingPokeApiClient implements PokeApiClient {
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T extends PokeApiResource> Mono<NamedApiResourceList<T>> getResource(Class<T> cls) {
-		Class<NamedApiResourceList<T>> collectionResourceCalss = (Class<NamedApiResourceList<T>>)(Class<?>)NamedApiResourceList.class;
-		CacheSpec<NamedApiResourceList<T>> cacheSpec = CacheSpec.get(collectionResourceCalss, "collection")
+		Class<NamedApiResourceList<T>> collectionResourceClass = (Class<NamedApiResourceList<T>>)(Class<?>)NamedApiResourceList.class;
+		CacheSpec<NamedApiResourceList<T>> cacheSpec = CacheSpec.get(collectionResourceClass, collectionKey(cls))
 				.orCache(() -> entityFactory.getBaseResource(cls));
 		
 		return cacheFacade.get(cacheSpec);
@@ -43,9 +43,9 @@ public class ReactiveCachingPokeApiClient implements PokeApiClient {
 	@SuppressWarnings("unchecked")
 	@Override
 	public <T extends PokeApiResource> Mono<NamedApiResourceList<T>> getResource(Class<T> cls, PageQuery query) {
-		Class<NamedApiResourceList<T>> collectionResourceCalss = (Class<NamedApiResourceList<T>>)(Class<?>)NamedApiResourceList.class;
-		String key = String.format("collection-offset%d-limit%d", query.getOffset(), query.getLimit());
-		CacheSpec<NamedApiResourceList<T>> cacheSpec = CacheSpec.get(collectionResourceCalss, key)
+		Class<NamedApiResourceList<T>> collectionResourceClass = (Class<NamedApiResourceList<T>>)(Class<?>)NamedApiResourceList.class;
+		String key = String.format("%s-offset%d-limit%d", collectionKey(cls), query.getOffset(), query.getLimit());
+		CacheSpec<NamedApiResourceList<T>> cacheSpec = CacheSpec.get(collectionResourceClass, key)
 				.orCache(() -> entityFactory.getBaseResource(cls, query));
 		
 		return cacheFacade.get(cacheSpec);
@@ -63,6 +63,10 @@ public class ReactiveCachingPokeApiClient implements PokeApiClient {
 		return Mono.fromSupplier(resourcesSupplier)
 			.map(resources -> resourcesToCacheSpecs(resources, cls))
 			.flatMapMany(cacheFacade::getMany);
+	}
+	
+	private String collectionKey(Class<? extends PokeApiResource> cls) {
+		return String.format("%s-collection", cls.getName());
 	}
 	
 	private <T extends PokeApiResource> CacheSpec<T> resourceToCacheSpec(NamedApiResource<T> resource, Class<T> cls) {
