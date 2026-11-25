@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -33,7 +34,8 @@ record CaptureRequest(
             @Schema(example = "ultra-ball") @NotNull @Slug String pokeball,
             @NotNull Instant capturedAt,
             @Schema(example = "15") @NotNull Integer level,
-            @Schema(example = "viridian-forest") @NotBlank @Size(max = 100) String location) {
+            @Schema(example = "viridian-forest") @NotBlank @Size(max = 100)
+            @Pattern(regexp = "\\P{Cntrl}*", message = "must not contain control characters") String location) {
 
         CapturePokemon.Origin toOrigin() {
             return new CapturePokemon.Origin(Slugs.normalize(pokeball), capturedAt, new Level(level), location);

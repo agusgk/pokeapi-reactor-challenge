@@ -151,7 +151,9 @@ class CaptureApiTest extends ApiTestSupport {
                 Arguments.of("origin.capturedAt", pikachuWithOrigin("capturedAt", null)),
                 Arguments.of("origin.level", pikachuWithOrigin("level", null)),
                 Arguments.of("origin.location", pikachuWithOrigin("location", "")),
-                Arguments.of("origin.location", pikachuWithOrigin("location", "x".repeat(101))));
+                Arguments.of("origin.location", pikachuWithOrigin("location", "x".repeat(101))),
+                Arguments.of("origin.location", pikachuWithOrigin("location", "a\u0000b")),
+                Arguments.of("origin.location", pikachuWithOrigin("location", "a\nb")));
     }
 
     @ParameterizedTest(name = "{0}")
