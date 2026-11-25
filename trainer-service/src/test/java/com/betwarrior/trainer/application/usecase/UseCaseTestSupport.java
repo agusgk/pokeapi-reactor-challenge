@@ -33,7 +33,10 @@ abstract class UseCaseTestSupport {
     final UnitOfWork unitOfWork = new UnitOfWork() {
         @Override
         public <T> Mono<T> execute(Supplier<Mono<T>> work) {
-            return Mono.defer(work);
+            return Mono.defer(() -> {
+                catalog.transactionInProgress(true);
+                return work.get();
+            }).doOnTerminate(() -> catalog.transactionInProgress(false));
         }
     };
     final CapturePokemon capturePokemon = new CapturePokemon(catalog, catalog, trainers, pokemon, unitOfWork, POLICY,

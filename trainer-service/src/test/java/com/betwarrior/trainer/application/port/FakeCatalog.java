@@ -32,9 +32,15 @@ public class FakeCatalog implements SpeciesCatalog, ItemCatalog {
 
     private final Set<String> unavailable = new HashSet<>();
     private final List<String> requestedSpecies = new ArrayList<>();
+    private boolean transactionInProgress;
 
     public void makeUnavailable(String name) {
         unavailable.add(name);
+    }
+
+    /** Asking a remote service while a transaction is open would hold a database connection for too long. */
+    public void transactionInProgress(boolean inProgress) {
+        transactionInProgress = inProgress;
     }
 
     public List<String> requestedSpecies() {
@@ -51,7 +57,7 @@ public class FakeCatalog implements SpeciesCatalog, ItemCatalog {
 
     @Override
     public Mono<EvolutionChain> findEvolutionChain(int id) {
-        return Mono.justOrEmpty(CHAINS.get(id));
+        return Mono.defer(() -> find(CHAINS, id));
     }
 
     @Override
@@ -59,9 +65,12 @@ public class FakeCatalog implements SpeciesCatalog, ItemCatalog {
         return Mono.defer(() -> find(ITEMS, name));
     }
 
-    private <T> Mono<T> find(Map<String, T> source, String name) {
-        return unavailable.contains(name)
-                ? Mono.error(new CatalogUnavailableException(new IllegalStateException(name)))
-                : Mono.justOrEmpty(source.get(name));
+    private <K, T> Mono<T> find(Map<K, T> source, K key) {
+        if (transactionInProgress) {
+            return Mono.error(new AssertionError("The catalog was asked for %s inside a transaction".formatted(key)));
+        }
+        return unavailable.contains(key)
+                ? Mono.error(new CatalogUnavailableException(new IllegalStateException(key.toString())))
+                : Mono.justOrEmpty(source.get(key));
     }
 }

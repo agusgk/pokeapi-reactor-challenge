@@ -3,11 +3,13 @@ package com.betwarrior.trainer.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
+import com.betwarrior.trainer.application.port.out.UnitOfWork;
 import com.betwarrior.trainer.domain.exception.DomainException;
 import com.betwarrior.trainer.domain.exception.PokemonNotFoundException;
 import com.betwarrior.trainer.domain.pokemon.PokemonId;
 import com.betwarrior.trainer.domain.pokemon.PokemonInstance;
 import com.betwarrior.trainer.domain.trainer.Location;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -81,6 +83,23 @@ class EvolvePokemonTest extends UseCaseTestSupport {
         verifyRejected(evolvePokemon.execute(command(magikarp, "gyarados", null)), "NOT_IN_TEAM");
 
         assertThat(catalog.requestedSpecies()).isEmpty();
+    }
+
+    @Test
+    void rejectsAPokemonMovedToTheBoxWhileTheCatalogAnswered() {
+        PokemonId magikarp = capture(ASH, "magikarp", "swift-swim", "splash");
+        MovePokemon movePokemon = new MovePokemon(trainers, pokemon, unitOfWork, POLICY);
+        UnitOfWork precededByAMove = new UnitOfWork() {
+            @Override
+            public <T> Mono<T> execute(Supplier<Mono<T>> work) {
+                return movePokemon.execute(ASH, magikarp, new Destination.Box()).then(unitOfWork.execute(work));
+            }
+        };
+        EvolvePokemon raced = new EvolvePokemon(trainers, pokemon, catalog, precededByAMove);
+
+        verifyRejected(raced.execute(command(magikarp, "gyarados", null)), "NOT_IN_TEAM");
+
+        assertThat(pokemon.findById(magikarp).block().species().name()).isEqualTo("magikarp");
     }
 
     @Test
