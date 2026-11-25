@@ -1,14 +1,18 @@
 package skaro.pokeapi.resource.evolutionchain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import skaro.pokeapi.resource.NamedApiResource;
+import skaro.pokeapi.resource.PokeApiResource;
 import skaro.pokeapi.resource.item.Item;
 
-public class EvolutionChain {
+public class EvolutionChain implements PokeApiResource {
 
 	private Integer id;
 	private NamedApiResource<Item> item;
 	private ChainLink chain;
 	
+	@Override
 	public Integer getId() {
 		return id;
 	}
@@ -27,5 +31,10 @@ public class EvolutionChain {
 	public void setChain(ChainLink chain) {
 		this.chain = chain;
 	}
-	
+	@Override
+	@JsonIgnore
+	public String getName() {
+		return "";
+	}
+
 }

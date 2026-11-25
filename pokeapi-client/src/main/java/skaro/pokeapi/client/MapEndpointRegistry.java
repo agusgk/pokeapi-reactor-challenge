@@ -7,9 +7,9 @@ import skaro.pokeapi.resource.PokeApiResource;
 
 public class MapEndpointRegistry implements PokeApiEndpointRegistry {
 
-	private Map<Class<?>, String> endpoints;
+	private Map<Class<? extends PokeApiResource>, String> endpoints;
 
-	public MapEndpointRegistry(Map<Class<?>, String> endpoints) {
+	public MapEndpointRegistry(Map<Class<? extends PokeApiResource>, String> endpoints) {
 		this.endpoints = Collections.unmodifiableMap(endpoints);
 	}
 

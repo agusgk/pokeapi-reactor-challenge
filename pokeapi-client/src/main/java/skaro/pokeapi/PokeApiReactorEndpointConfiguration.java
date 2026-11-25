@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import skaro.pokeapi.client.MapEndpointRegistry;
 import skaro.pokeapi.client.PokeApiEndpointRegistry;
+import skaro.pokeapi.resource.PokeApiResource;
 import skaro.pokeapi.resource.ability.Ability;
 import skaro.pokeapi.resource.berry.Berry;
 import skaro.pokeapi.resource.berryfirmness.BerryFirmness;
@@ -59,7 +60,7 @@ public class PokeApiReactorEndpointConfiguration {
 
 	@Bean
 	public PokeApiEndpointRegistry endpointRegistry() {
-		Map<Class<?>, String> endpoints = new HashMap<>();
+		Map<Class<? extends PokeApiResource>, String> endpoints = new HashMap<>();
 		endpoints.put(Ability.class, "ability");
 		endpoints.put(Berry.class, "berry");
 		endpoints.put(BerryFirmness.class, "berry-firmness");
@@ -99,7 +100,7 @@ public class PokeApiReactorEndpointConfiguration {
 		endpoints.put(PokemonHabitat.class, "pokemon-habitat");
 		endpoints.put(PokemonShape.class, "pokemon-shape");
 		endpoints.put(PokemonSpecies.class, "pokemon-species");
-		endpoints.put(Region.class, "pokemon-region");
+		endpoints.put(Region.class, "region");
 		endpoints.put(Stat.class, "stat");
 		endpoints.put(SuperContestEffect.class, "super-contest-effect");
 		endpoints.put(Type.class, "type");

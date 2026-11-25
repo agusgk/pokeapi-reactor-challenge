@@ -1,17 +1,21 @@
 package skaro.pokeapi.resource.machine;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import skaro.pokeapi.resource.NamedApiResource;
+import skaro.pokeapi.resource.PokeApiResource;
 import skaro.pokeapi.resource.item.Item;
 import skaro.pokeapi.resource.move.Move;
 import skaro.pokeapi.resource.versiongroup.VersionGroup;
 
-public class Machine {
+public class Machine implements PokeApiResource {
 
 	private Integer id;
 	private NamedApiResource<Item> item;
 	private NamedApiResource<Move> move;
 	private NamedApiResource<VersionGroup> versionGroup;
 	
+	@Override
 	public Integer getId() {
 		return id;
 	}
@@ -36,5 +40,10 @@ public class Machine {
 	public void setVersionGroup(NamedApiResource<VersionGroup> versionGroup) {
 		this.versionGroup = versionGroup;
 	}
-	
+	@Override
+	@JsonIgnore
+	public String getName() {
+		return "";
+	}
+
 }

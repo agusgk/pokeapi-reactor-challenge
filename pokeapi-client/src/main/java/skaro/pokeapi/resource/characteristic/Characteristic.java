@@ -2,12 +2,17 @@ package skaro.pokeapi.resource.characteristic;
 
 import java.util.List;
 
-public class Characteristic {
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import skaro.pokeapi.resource.PokeApiResource;
+
+public class Characteristic implements PokeApiResource {
 
 	private Integer id;
 	private Integer geneModulo;
 	private List<Integer> possibleValues;
 	
+	@Override
 	public Integer getId() {
 		return id;
 	}
@@ -26,5 +31,10 @@ public class Characteristic {
 	public void setPossibleValues(List<Integer> possibleValues) {
 		this.possibleValues = possibleValues;
 	}
-	
+	@Override
+	@JsonIgnore
+	public String getName() {
+		return "";
+	}
+
 }

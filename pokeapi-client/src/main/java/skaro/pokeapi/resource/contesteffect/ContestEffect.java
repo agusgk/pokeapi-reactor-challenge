@@ -2,10 +2,13 @@ package skaro.pokeapi.resource.contesteffect;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import skaro.pokeapi.resource.Effect;
 import skaro.pokeapi.resource.FlavorText;
+import skaro.pokeapi.resource.PokeApiResource;
 
-public class ContestEffect {
+public class ContestEffect implements PokeApiResource {
 
 	private Integer id;
 	private Integer appeal;
@@ -13,6 +16,7 @@ public class ContestEffect {
 	private List<Effect> effectEntries;
 	private List<FlavorText> flavorTextEntries;
 	
+	@Override
 	public Integer getId() {
 		return id;
 	}
@@ -43,5 +47,10 @@ public class ContestEffect {
 	public void setFlavorTextEntries(List<FlavorText> flavorTextEntries) {
 		this.flavorTextEntries = flavorTextEntries;
 	}
-	
+	@Override
+	@JsonIgnore
+	public String getName() {
+		return "";
+	}
+
 }
