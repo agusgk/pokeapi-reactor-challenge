@@ -51,7 +51,7 @@ public class CapturePokemon {
 
     private Mono<PokemonInstance> createPokemon(Command command) {
         return Mono.zip(
-                        findSpecies(command.species()),
+                        speciesCatalog.requireSpecies(command.species()),
                         findItem(command.origin().pokeball()),
                         findHeldItem(command.heldItem()))
                 .map(found -> createPokemon(command, found.getT1(), found.getT2(), found.getT3()));
@@ -73,12 +73,6 @@ public class CapturePokemon {
                     .then(trainers.save(trainer))
                     .thenReturn(new StoredPokemon(pokemon, location));
         });
-    }
-
-    private Mono<SpeciesInfo> findSpecies(String species) {
-        return speciesCatalog.findSpecies(species)
-                .switchIfEmpty(Mono.error(() -> new RuleViolationException("UNKNOWN_SPECIES",
-                        "Species %s does not exist".formatted(species))));
     }
 
     private Mono<Optional<Item>> findHeldItem(String name) {

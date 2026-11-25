@@ -1,6 +1,7 @@
 package com.betwarrior.trainer.infrastructure.web;
 
 import com.betwarrior.trainer.application.usecase.CapturePokemon;
+import com.betwarrior.trainer.application.usecase.EvolvePokemon;
 import com.betwarrior.trainer.application.usecase.GetPokemonDetail;
 import com.betwarrior.trainer.application.usecase.MovePokemon;
 import com.betwarrior.trainer.domain.pokemon.PokemonId;
@@ -25,11 +26,14 @@ class PokemonController {
     private final CapturePokemon capturePokemon;
     private final GetPokemonDetail getPokemonDetail;
     private final MovePokemon movePokemon;
+    private final EvolvePokemon evolvePokemon;
 
-    PokemonController(CapturePokemon capturePokemon, GetPokemonDetail getPokemonDetail, MovePokemon movePokemon) {
+    PokemonController(CapturePokemon capturePokemon, GetPokemonDetail getPokemonDetail, MovePokemon movePokemon,
+            EvolvePokemon evolvePokemon) {
         this.capturePokemon = capturePokemon;
         this.getPokemonDetail = getPokemonDetail;
         this.movePokemon = movePokemon;
+        this.evolvePokemon = evolvePokemon;
     }
 
     @PostMapping
@@ -50,6 +54,13 @@ class PokemonController {
     Mono<PokemonResponse> move(@PathVariable UUID trainerId, @PathVariable UUID pokemonId,
             @Valid @RequestBody MoveRequest request) {
         return movePokemon.execute(new TrainerId(trainerId), new PokemonId(pokemonId), request.toDestination())
+                .map(PokemonResponse::from);
+    }
+
+    @PostMapping("/{pokemonId}/evolutions")
+    Mono<PokemonResponse> evolve(@PathVariable UUID trainerId, @PathVariable UUID pokemonId,
+            @Valid @RequestBody EvolutionRequest request) {
+        return evolvePokemon.execute(request.toCommand(new TrainerId(trainerId), new PokemonId(pokemonId)))
                 .map(PokemonResponse::from);
     }
 

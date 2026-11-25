@@ -6,6 +6,7 @@ import com.betwarrior.trainer.application.port.out.SpeciesCatalog;
 import com.betwarrior.trainer.application.port.out.TrainerRepository;
 import com.betwarrior.trainer.application.port.out.UnitOfWork;
 import com.betwarrior.trainer.application.usecase.CapturePokemon;
+import com.betwarrior.trainer.application.usecase.EvolvePokemon;
 import com.betwarrior.trainer.application.usecase.GetActiveTeam;
 import com.betwarrior.trainer.application.usecase.GetBox;
 import com.betwarrior.trainer.application.usecase.GetPokemonDetail;
@@ -58,5 +59,11 @@ public class UseCaseConfiguration {
     public MovePokemon movePokemon(TrainerRepository trainers, PokemonRepository pokemonRepository,
             UnitOfWork unitOfWork, StoragePolicy storagePolicy) {
         return new MovePokemon(trainers, pokemonRepository, unitOfWork, storagePolicy);
+    }
+
+    @Bean
+    public EvolvePokemon evolvePokemon(TrainerRepository trainers, PokemonRepository pokemonRepository,
+            SpeciesCatalog speciesCatalog, UnitOfWork unitOfWork) {
+        return new EvolvePokemon(trainers, pokemonRepository, speciesCatalog, unitOfWork);
     }
 }

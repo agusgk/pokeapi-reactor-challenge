@@ -16,7 +16,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 
 record CaptureRequest(
         @Schema(description = "Species name or id", example = "pikachu") @NotNull @Slug String species,
@@ -37,23 +36,19 @@ record CaptureRequest(
             @Schema(example = "viridian-forest") @NotBlank @Size(max = 100) String location) {
 
         CapturePokemon.Origin toOrigin() {
-            return new CapturePokemon.Origin(normalize(pokeball), capturedAt, new Level(level), location);
+            return new CapturePokemon.Origin(Slugs.normalize(pokeball), capturedAt, new Level(level), location);
         }
     }
 
     CapturePokemon.Command toCommand(TrainerId trainerId) {
         return new CapturePokemon.Command(
                 trainerId,
-                normalize(species),
+                Slugs.normalize(species),
                 new Genetics(new IndividualValues(individualValues.toDomain()), nature, gender, shiny),
                 effortValues == null ? EffortValues.none() : new EffortValues(effortValues.toDomain()),
-                normalize(ability),
-                new MoveSet(moves.stream().map(CaptureRequest::normalize).toList()),
-                heldItem == null ? null : normalize(heldItem),
+                Slugs.normalize(ability),
+                new MoveSet(moves.stream().map(Slugs::normalize).toList()),
+                Slugs.normalize(heldItem),
                 origin.toOrigin());
-    }
-
-    private static String normalize(String slug) {
-        return slug.toLowerCase(Locale.ROOT);
     }
 }
