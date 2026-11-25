@@ -226,6 +226,44 @@ class TrainerTest {
         }
     }
 
+    @Nested
+    class LoweredTeamLimit {
+
+        private static final StoragePolicy LOWERED = new StoragePolicy(2, 2);
+
+        @Test
+        void aCaptureGoesToTheBoxEvenWhenALowSlotIsFree() {
+            fillTeam();
+            releaseSlotOne();
+
+            assertThat(trainer.capture(PokemonId.random(), LOWERED)).isEqualTo(Location.box());
+        }
+
+        @Test
+        void aBoxedPokemonCannotEnterAFullTeam() {
+            fillTeam();
+            PokemonId boxed = releaseSlotOne();
+
+            assertThatThrownBy(() -> trainer.moveToTeam(boxed, LOWERED)).isInstanceOf(StorageFullException.class);
+            assertThatThrownBy(() -> trainer.moveToTeam(boxed, 1, LOWERED)).isInstanceOf(StorageFullException.class);
+        }
+
+        @Test
+        void teamMembersCanStillBeReordered() {
+            fillTeam();
+            releaseSlotOne();
+            PokemonId last = trainer.team().get(3);
+
+            assertThat(trainer.moveToTeam(last, 1, LOWERED)).isEqualTo(Location.team(1));
+        }
+
+        private PokemonId releaseSlotOne() {
+            PokemonId released = trainer.team().get(1);
+            trainer.moveToBox(released, POLICY);
+            return released;
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {-1, 0})
     void limitsMustBePositive(int limit) {

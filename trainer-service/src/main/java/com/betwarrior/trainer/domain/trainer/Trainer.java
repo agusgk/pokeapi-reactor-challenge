@@ -69,11 +69,14 @@ public final class Trainer {
         if (storage.containsValue(target)) {
             throw new SlotOccupiedException(slot);
         }
+        if (isBoxed(pokemon) && teamIsFull(policy)) {
+            throw StorageFullException.team();
+        }
         return store(pokemon, target);
     }
 
     public void requireInTeam(PokemonId pokemon) {
-        if (locationOf(pokemon) instanceof Location.Box) {
+        if (isBoxed(pokemon)) {
             throw new RuleViolationException("NOT_IN_TEAM",
                     "Pokemon %s is not in the active team".formatted(pokemon.value()));
         }
@@ -131,9 +134,21 @@ public final class Trainer {
     }
 
     private OptionalInt firstFreeSlot(StoragePolicy policy) {
+        if (teamIsFull(policy)) {
+            return OptionalInt.empty();
+        }
         return IntStream.rangeClosed(1, policy.maxTeamSize())
                 .filter(slot -> !storage.containsValue(Location.team(slot)))
                 .findFirst();
+    }
+
+    private boolean isBoxed(PokemonId pokemon) {
+        return locationOf(pokemon) instanceof Location.Box;
+    }
+
+    /** Not the same as having no free slots: the limit may have been lowered below the slots in use. */
+    private boolean teamIsFull(StoragePolicy policy) {
+        return team().size() >= policy.maxTeamSize();
     }
 
     private boolean boxIsFull(StoragePolicy policy) {
