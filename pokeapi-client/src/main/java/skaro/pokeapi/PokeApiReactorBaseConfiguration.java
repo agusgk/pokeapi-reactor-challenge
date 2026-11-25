@@ -1,7 +1,5 @@
 package skaro.pokeapi;
 
-import jakarta.validation.Valid;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -37,7 +35,6 @@ public class PokeApiReactorBaseConfiguration {
 	public static final String POKEAPI_JSON_ENCODER_BEAN = "pokeapiEncoderBean";
 	
 	@Bean
-	@Valid
 	@ConfigurationProperties(CONFIGURATION_PROPERTIES_PREFIX)
 	public PokeApiConfigurationProperties pokeApiConfigurationProperties() {
 		return new PokeApiConfigurationProperties();

@@ -4,11 +4,14 @@ import java.net.URI;
 
 import jakarta.validation.constraints.NotNull;
 
+import org.springframework.validation.annotation.Validated;
+
+@Validated
 public class PokeApiConfigurationProperties {
 
 	@NotNull
 	private URI baseUri;
-	private int maxBytesToBuffer = 565_000;
+	private int maxBytesToBuffer = 2_000_000;
 
 	public URI getBaseUri() {
 		return baseUri;
