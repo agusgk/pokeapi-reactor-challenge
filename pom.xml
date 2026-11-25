@@ -18,6 +18,7 @@
 
 	<modules>
 		<module>pokeapi-client</module>
+		<module>trainer-service</module>
 	</modules>
 
 	<properties>
