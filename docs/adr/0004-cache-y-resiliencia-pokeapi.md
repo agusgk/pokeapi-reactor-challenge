@@ -16,6 +16,7 @@ grandes: `/pokemon/pikachu` pesa 350 KB y `/pokemon/mew` 743 KB.
 **Resiliencia (`PokeApiGateway`):**
 - Timeout por intento, y reintentos con backoff exponencial y jitter solo para fallas transitorias: red, timeout, 5xx y
   429. Un 404 es una respuesta válida ("no existe").
+- Una respuesta 200 incompleta, o con nombres que no se pueden guardar, también es una falla: se rechaza al mapearla.
 - Cualquier otra falla se traduce a `CatalogUnavailableException`. El resto del sistema no conoce WebClient.
 
 **Degradación:**
@@ -33,4 +34,5 @@ grandes: `/pokemon/pikachu` pesa 350 KB y `/pokemon/mew` 743 KB.
 ## Consecuencias
 - Un dato corregido en PokéAPI puede tardar hasta 24 h en verse.
 - Tras un reinicio el caché está frío.
-- En el peor caso, dos llamadas encadenadas con reintentos demoran cerca de 20 s antes del 503. Es configurable.
+- En el peor caso cada llamada agota sus reintentos (cerca de 10 s). Una captura encadena dos y una evolución tres, así
+  que el 503 puede demorar unos 20 o 30 s. Es configurable.

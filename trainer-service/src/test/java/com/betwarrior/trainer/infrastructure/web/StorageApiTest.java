@@ -49,6 +49,16 @@ class StorageApiTest extends ApiTestSupport {
     }
 
     @Test
+    void theTeamDegradesWhenPokeApiSendsIncompleteData() {
+        captured(pikachu());
+        POKE_API.respondOnce("/pokemon-species/pikachu", new MockResponse()
+                .addHeader("Content-Type", "application/json")
+                .setBody("{\"id\": 25, \"name\": \"pikachu\"}"));
+
+        get("/team").expectStatus().isOk().expectBody().jsonPath("$.degraded").isEqualTo(true);
+    }
+
+    @Test
     void aNewTrainerHasAnEmptyTeamAndBox() {
         get("/team").expectStatus().isOk().expectBody().jsonPath("$.members").isEmpty();
         get("/box").expectStatus().isOk().expectBody()

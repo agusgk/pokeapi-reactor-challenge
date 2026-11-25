@@ -3,6 +3,7 @@ package com.betwarrior.trainer.infrastructure.pokeapi;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
+import okhttp3.mockwebserver.MockResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
@@ -25,6 +26,10 @@ abstract class PokeApiCatalogTestSupport {
     @AfterEach
     void stopServer() throws IOException {
         pokeApi.close();
+    }
+
+    static MockResponse json(String body) {
+        return new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
     }
 
     private PokeApiClient client() {

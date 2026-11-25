@@ -4,7 +4,6 @@ import com.betwarrior.trainer.application.port.out.SpeciesCatalog;
 import com.betwarrior.trainer.domain.species.EvolutionChain;
 import com.betwarrior.trainer.domain.species.SpeciesInfo;
 import java.util.Locale;
-import java.util.function.Function;
 import reactor.core.publisher.Mono;
 import skaro.pokeapi.resource.pokemon.Pokemon;
 import skaro.pokeapi.resource.pokemonspecies.PokemonSpecies;
@@ -35,8 +34,8 @@ public class PokeApiSpeciesCatalog implements SpeciesCatalog {
     }
 
     private Mono<SpeciesInfo> fetchSpecies(String nameOrId) {
-        return pokeApi.fetch(PokemonSpecies.class, nameOrId, Function.identity())
-                .flatMap(found -> pokeApi.fetch(Pokemon.class, PokeApiMapper.defaultVarietyOf(found),
-                        pokemon -> PokeApiMapper.toSpeciesInfo(found, pokemon)));
+        return pokeApi.fetch(PokemonSpecies.class, nameOrId, PokeApiMapper::withDefaultVariety)
+                .flatMap(found -> pokeApi.fetch(Pokemon.class, found.variety(),
+                        pokemon -> PokeApiMapper.toSpeciesInfo(found.species(), pokemon)));
     }
 }

@@ -26,21 +26,27 @@ final class PokeApiMapper {
 
     private static final Set<String> POKEBALL_CATEGORIES = Set.of("standard-balls", "special-balls", "apricorn-balls");
 
+    private static final int MAX_NAME_LENGTH = 100;
+
     private PokeApiMapper() {
     }
 
-    static String defaultVarietyOf(PokemonSpecies species) {
-        return species.getVarieties().stream()
+    record SpeciesWithVariety(PokemonSpecies species, String variety) {
+    }
+
+    static SpeciesWithVariety withDefaultVariety(PokemonSpecies species) {
+        String variety = species.getVarieties().stream()
                 .filter(PokemonSpeciesVariety::getIsDefault)
                 .findFirst()
-                .map(variety -> variety.getPokemon().getName())
-                .orElse(species.getName());
+                .map(found -> found.getPokemon().getName())
+                .orElseGet(species::getName);
+        return new SpeciesWithVariety(species, requireName(variety));
     }
 
     static SpeciesInfo toSpeciesInfo(PokemonSpecies species, Pokemon pokemon) {
         return new SpeciesInfo(
                 species.getId(),
-                species.getName(),
+                requireName(species.getName()),
                 toTypes(pokemon),
                 toBaseStats(pokemon),
                 toAbilities(pokemon),
@@ -55,7 +61,7 @@ final class PokeApiMapper {
     }
 
     static Item toItem(skaro.pokeapi.resource.item.Item item) {
-        return new Item(item.getName(), POKEBALL_CATEGORIES.contains(item.getCategory().getName()));
+        return new Item(requireName(item.getName()), POKEBALL_CATEGORIES.contains(item.getCategory().getName()));
     }
 
     private static List<String> toTypes(Pokemon pokemon) {
@@ -85,7 +91,7 @@ final class PokeApiMapper {
     private static List<AbilitySlot> toAbilities(Pokemon pokemon) {
         return pokemon.getAbilities().stream()
                 .sorted(Comparator.comparing(PokemonAbility::getSlot))
-                .map(ability -> new AbilitySlot(ability.getSlot(), ability.getAbility().getName(),
+                .map(ability -> new AbilitySlot(ability.getSlot(), requireName(ability.getAbility().getName()),
                         ability.getIsHidden()))
                 .toList();
     }
@@ -97,6 +103,15 @@ final class PokeApiMapper {
     private static EvolutionStage toStage(ChainLink link) {
         return new EvolutionStage(link.getSpecies().getName(),
                 link.getEvolvesTo().stream().map(PokeApiMapper::toStage).toList());
+    }
+
+    /** These names end up in the database, so a corrupt response has to be rejected before it gets there. */
+    private static String requireName(String name) {
+        if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH
+                || name.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("PokeAPI sent an invalid name: " + name);
+        }
+        return name;
     }
 
     /** PokeAPI references without a name only carry a url ending in the id, such as ".../evolution-chain/67/". */

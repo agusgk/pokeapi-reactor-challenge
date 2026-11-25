@@ -8,10 +8,12 @@ import com.betwarrior.trainer.domain.pokemon.Stats;
 import com.betwarrior.trainer.domain.species.AbilitySlot;
 import com.betwarrior.trainer.domain.species.SpeciesInfo;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.SocketPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
@@ -75,11 +77,9 @@ class PokeApiSpeciesCatalogTest extends PokeApiCatalogTestSupport {
 
     @Test
     void someSpeciesHaveNoEvolutionChainYet() {
-        pokeApi.respondOnce("/pokemon-species/pikachu", new MockResponse()
-                .addHeader("Content-Type", "application/json")
-                .setBody("""
-                        {"id": 25, "name": "pikachu", "gender_rate": 4, "evolution_chain": null, "varieties": [
-                          {"is_default": true, "pokemon": {"name": "pikachu"}}]}"""));
+        pokeApi.respondOnce("/pokemon-species/pikachu", json("""
+                {"id": 25, "name": "pikachu", "gender_rate": 4, "evolution_chain": null, "varieties": [
+                  {"is_default": true, "pokemon": {"name": "pikachu"}}]}"""));
 
         StepVerifier.create(catalog.findSpecies("pikachu"))
                 .assertNext(pikachu -> assertThat(pikachu.evolutionChainId()).isNull())
@@ -156,6 +156,34 @@ class PokeApiSpeciesCatalogTest extends PokeApiCatalogTestSupport {
         pokeApi.failEverythingWith(new MockResponse().setBody("<html/>").addHeader("Content-Type", "application/json"));
 
         StepVerifier.create(catalog.findSpecies("pikachu")).verifyError(CatalogUnavailableException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{}",
+        "{'id': 25, 'name': 'pikachu', 'gender_rate': 4, 'varieties': null}",
+        "{'id': 25, 'name': 'pikachu', 'gender_rate': 4, 'varieties': [{'is_default': null}]}",
+        "{'id': 25, 'name': 'pikachu', 'gender_rate': 4, 'varieties': [{'is_default': true, 'pokemon': null}]}",
+        "{'id': 25, 'name': null, 'gender_rate': 4, 'varieties': [{'is_default': true, 'pokemon': {'name': 'pikachu'}}]}",
+        "{'id': 25, 'name': ' ', 'gender_rate': 4, 'varieties': [{'is_default': true, 'pokemon': {'name': 'pikachu'}}]}"})
+    void reportsIncompleteSpeciesAsUnavailable(String species) {
+        pokeApi.respondOnce("/pokemon-species/pikachu", json(species.replace('\'', '"')));
+
+        StepVerifier.create(catalog.findSpecies("pikachu")).verifyError(CatalogUnavailableException.class);
+    }
+
+    @ParameterizedTest
+    @MethodSource("namesThatCannotBeStored")
+    void reportsNamesThatCannotBeStoredAsUnavailable(String name) {
+        pokeApi.respondOnce("/pokemon-species/pikachu", json("""
+                {"id": 25, "name": "%s", "gender_rate": 4, "varieties": [
+                  {"is_default": true, "pokemon": {"name": "pikachu"}}]}""".formatted(name)));
+
+        StepVerifier.create(catalog.findSpecies("pikachu")).verifyError(CatalogUnavailableException.class);
+    }
+
+    static Stream<String> namesThatCannotBeStored() {
+        return Stream.of("n".repeat(101), "a\\u0000b");
     }
 
     @Test
