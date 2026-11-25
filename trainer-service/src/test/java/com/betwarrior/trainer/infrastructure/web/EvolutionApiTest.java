@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import okhttp3.mockwebserver.MockResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
@@ -96,7 +95,7 @@ class EvolutionApiTest extends ApiTestSupport {
     @Test
     void isUnavailableWhenPokeApiDoesNotRespond() {
         String magikarp = captured(specimen("magikarp", "swift-swim", "FEMALE", "splash"));
-        POKE_API.failEverythingWith(new MockResponse().setResponseCode(500));
+        POKE_API.fail("/pokemon-species/gyarados", 500);
 
         expectProblem(evolve(magikarp, Map.of("targetSpecies", "gyarados")), 503, "CATALOG_UNAVAILABLE");
     }

@@ -20,6 +20,7 @@ public class PokeApiStub implements AutoCloseable {
 
     private final MockWebServer server = new MockWebServer();
     private final Map<String, Queue<MockResponse>> scripted = new ConcurrentHashMap<>();
+    private final Map<String, Integer> failing = new ConcurrentHashMap<>();
     private final List<String> requests = new CopyOnWriteArrayList<>();
     private volatile MockResponse outage;
 
@@ -45,6 +46,11 @@ public class PokeApiStub implements AutoCloseable {
         scripted.computeIfAbsent(path, key -> new ConcurrentLinkedQueue<>()).add(response);
     }
 
+    /** An outage of a single resource. Unlike a total one, it leaves no failing request running behind the test. */
+    public void fail(String path, int status) {
+        failing.put(path, status);
+    }
+
     public void failEverythingWith(MockResponse response) {
         outage = response;
     }
@@ -56,6 +62,7 @@ public class PokeApiStub implements AutoCloseable {
     public void reset() {
         outage = null;
         scripted.clear();
+        failing.clear();
         requests.clear();
     }
 
@@ -68,6 +75,9 @@ public class PokeApiStub implements AutoCloseable {
         requests.add(path);
         if (outage != null) {
             return outage.clone();
+        }
+        if (failing.containsKey(path)) {
+            return new MockResponse().setResponseCode(failing.get(path));
         }
         Queue<MockResponse> pending = scripted.getOrDefault(path, new ConcurrentLinkedQueue<>());
         MockResponse next = pending.poll();

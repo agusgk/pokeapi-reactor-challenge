@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
-import okhttp3.mockwebserver.MockResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -198,7 +197,7 @@ class CaptureApiTest extends ApiTestSupport {
 
     @Test
     void isUnavailableWhenPokeApiDoesNotRespond() {
-        POKE_API.failEverythingWith(new MockResponse().setResponseCode(500));
+        POKE_API.fail("/pokemon-species/pikachu", 500);
 
         capture(pikachu()).expectHeader().exists(HttpHeaders.RETRY_AFTER);
         expectProblem(capture(pikachu()), 503, "CATALOG_UNAVAILABLE");
