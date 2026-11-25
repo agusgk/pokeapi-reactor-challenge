@@ -1,0 +1,65 @@
+@host = http://localhost:8080
+@trainer = 7c9e6679-7425-40de-944b-e07fc1f90ae7
+@base = {{host}}/api/v1/trainers/{{trainer}}
+
+### Capture a Magikarp
+# @name capture
+POST {{base}}/pokemon
+Content-Type: application/json
+
+{
+  "species": "magikarp",
+  "ability": "swift-swim",
+  "nature": "JOLLY",
+  "gender": "FEMALE",
+  "shiny": true,
+  "individualValues": {"hp": 31, "attack": 31, "defense": 20, "specialAttack": 5, "specialDefense": 12, "speed": 31},
+  "effortValues": {"hp": 4, "attack": 252, "defense": 0, "specialAttack": 0, "specialDefense": 0, "speed": 252},
+  "moves": ["splash", "tackle"],
+  "heldItem": "leftovers",
+  "origin": {"pokeball": "ultra-ball", "capturedAt": "2024-05-01T10:30:00Z", "level": 15, "location": "kanto-route-22"}
+}
+
+@pokemon = {{capture.response.body.id}}
+
+### Detail
+GET {{base}}/pokemon/{{pokemon}}
+
+### Active team
+GET {{base}}/team
+
+### Box
+GET {{base}}/box?page=0&size=20
+
+### Move to the box
+PUT {{base}}/pokemon/{{pokemon}}/location
+Content-Type: application/json
+
+{"location": "BOX"}
+
+### Move to a team slot
+PUT {{base}}/pokemon/{{pokemon}}/location
+Content-Type: application/json
+
+{"location": "TEAM", "slot": 2}
+
+### Evolve
+POST {{base}}/pokemon/{{pokemon}}/evolutions
+Content-Type: application/json
+
+{"targetSpecies": "gyarados"}
+
+### 422: effort values add up to more than 510
+POST {{base}}/pokemon
+Content-Type: application/json
+
+{
+  "species": "eevee",
+  "ability": "run-away",
+  "nature": "HARDY",
+  "gender": "MALE",
+  "individualValues": {"hp": 0, "attack": 0, "defense": 0, "specialAttack": 0, "specialDefense": 0, "speed": 0},
+  "effortValues": {"hp": 252, "attack": 252, "defense": 7, "specialAttack": 0, "specialDefense": 0, "speed": 0},
+  "moves": ["tackle"],
+  "origin": {"pokeball": "poke-ball", "capturedAt": "2024-05-01T10:30:00Z", "level": 5, "location": "celadon-city"}
+}

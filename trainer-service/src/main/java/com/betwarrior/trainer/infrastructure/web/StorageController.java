@@ -3,9 +3,11 @@ package com.betwarrior.trainer.infrastructure.web;
 import com.betwarrior.trainer.application.usecase.GetActiveTeam;
 import com.betwarrior.trainer.application.usecase.GetBox;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,11 +29,14 @@ class StorageController {
         this.getBox = getBox;
     }
 
+    @Operation(summary = "Active team ordered by slot, combined with the data of each species")
     @GetMapping("/team")
     Mono<TeamResponse> team(@PathVariable UUID trainerId) {
         return getActiveTeam.execute(new TrainerId(trainerId)).map(TeamResponse::from);
     }
 
+    @Operation(summary = "Boxed pokemon in order of arrival")
+    @Problem(status = HttpStatus.BAD_REQUEST, when = "The page is invalid")
     @GetMapping("/box")
     Mono<BoxResponse> box(@PathVariable UUID trainerId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
