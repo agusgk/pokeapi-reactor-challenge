@@ -19,13 +19,16 @@ conserva su propósito y el servicio es un consumidor más.
 
 - [Cómo levantarlo](#cómo-levantarlo)
 - [Arquitectura](#arquitectura)
+- [Decisiones principales](#decisiones-principales)
 - [API](#api)
 - [Configuración](#configuración)
 - [Bugs encontrados en el código heredado](#bugs-encontrados-en-el-código-heredado)
 - [Interpretaciones del enunciado](#interpretaciones-del-enunciado)
+- [Mantenibilidad](#mantenibilidad)
 - [Guía para nuevos integrantes](#guía-para-nuevos-integrantes)
 - [Tests](#tests)
 - [Alternativas evaluadas y evolución futura](#alternativas-evaluadas-y-evolución-futura)
+- [Herramientas utilizadas](#herramientas-utilizadas)
 
 Las decisiones están justificadas en [docs/adr](docs/adr) y el relevamiento previo en
 [docs/analisis-inicial.md](docs/analisis-inicial.md).
@@ -124,6 +127,20 @@ espera a un servicio externo.
 | `infrastructure` | Web, persistencia, PokéAPI y configuración de Spring. | todo |
 
 `ArchitectureTest` hace cumplir estas reglas con ArchUnit.
+
+## Decisiones principales
+
+| Regla o necesidad | Decisión | Detalle |
+|-------------------|----------|---------|
+| Cada ejemplar es único y sus valores tienen rangos | Value objects que no se pueden construir inválidos. La regla se escribe una sola vez | `domain/pokemon` |
+| Límites de equipo y baúl, slots explícitos | El agregado `Trainer` decide dónde vive cada ejemplar | [ADR 0001](docs/adr/0001-arquitectura-hexagonal.md) |
+| Dos capturas simultáneas no pueden romper esos límites | Versión optimista, slot único en la base y reintento acotado | [ADR 0005](docs/adr/0005-concurrencia.md) |
+| Habilidad, movimientos y género dependen de la especie | El dominio valida contra un modelo propio, sin conocer los POJOs de PokéAPI | [ADR 0001](docs/adr/0001-arquitectura-hexagonal.md) |
+| La evolución conserva identidad y slot | `PokemonInstance` es inmutable: evolucionar devuelve el mismo ejemplar con otra especie y habilidad. La ubicación no se toca | `PokemonInstance.evolveTo` |
+| PokéAPI es externa y puede fallar | Caché, timeout y reintentos. Se degrada al leer, se rechaza al escribir | [ADR 0004](docs/adr/0004-cache-y-resiliencia-pokeapi.md) |
+| La vista del equipo combina varias fuentes | Llamadas en paralelo y sin repetir especies | [ADR 0002](docs/adr/0002-reactor-en-los-bordes.md) |
+| Los límites pueden cambiar | Configuración, no constantes | [Configuración](#configuración) |
+| El cliente necesita errores predecibles | RFC 7807 con `code` estable, en un único handler | [Errores](#api) |
 
 ## API
 
@@ -265,6 +282,25 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | **Género al evolucionar** | Se preserva. Si la especie destino no lo admite (Kirlia hembra → Gallade), es 422: es una invariante del ejemplar, no un requisito situacional. Por eso Nincada → Shedinja no es posible. |
 | **Movimientos al evolucionar** | Se conservan aunque la nueva especie no pueda aprenderlos, como en los juegos. |
 
+## Mantenibilidad
+
+| Cambio probable | Qué se toca |
+|-----------------|-------------|
+| Otro límite de equipo o baúl | Configuración |
+| Una regla de captura o evolución | Una clase de `domain` y su test |
+| Un endpoint nuevo | Un caso de uso, su bean y un método de controller |
+| Otra base de datos | `infrastructure/persistence` |
+| PokéAPI cambia su formato | `PokeApiMapper` |
+| Un código de error nuevo | Solo quien lo lanza, si es una regla de dominio |
+
+Lo que evita que esto se degrade con el tiempo:
+
+- **ArchUnit** rompe el build si una capa depende de la que no debe.
+- **Cambios chicos en el código heredado.** Cada corrección de la librería es puntual y tiene un test de regresión. Los
+  POJOs que no fallaban no se tocaron.
+- **Tests de comportamiento**, con fakes y respuestas grabadas en vez de mocks, así refactorizar no los rompe.
+- **Commits por tema** (Conventional Commits) y **ADRs** con el porqué de cada decisión.
+
 ## Guía para nuevos integrantes
 
 Para entender qué hace el sistema, empezá por `application/usecase`: cada clase es una operación.
@@ -295,12 +331,28 @@ Ejemplo: agregar "liberar un Pokémon".
 | Alternativa | Por qué no ahora |
 |-------------|------------------|
 | Spring MVC + virtual threads (Java 21) | Código más simple, y una muy buena opción para un servicio nuevo desde cero. Pero la librería base ya es reactiva, así que WebFlux evita bloquear en cada llamada. Como el dominio no conoce Reactor, migrar afectaría solo a los bordes. |
+| Spring Boot 4 | Se eligió la última 3.x. Saltar a 4 implica Jackson 3, y la librería está construida sobre los codecs de Jackson 2. Sería la próxima migración. |
+| Formas regionales, intercambio y liberación de Pokémon | Fuera del enunciado. El OT ya está separado del dueño, así que el intercambio no cambia el modelo. |
 | MongoDB reactivo | El ejemplar encaja bien como documento, pero los límites y slots se protegen mejor con constraints y transacciones relacionales. |
 | Redis como caché distribuida | Con una instancia alcanza Caffeine. Con varias, evita que cada una caliente su caché. |
 | JWT | Fuera de alcance. El `trainerId` saldría del token en vez del path. |
 | Eventos de dominio (`PokemonCaptured`, `PokemonEvolved`) a Kafka | Sin consumidores todavía. Se publicarían con un outbox en la misma transacción. |
 | Observabilidad (Micrometer, tracing) | Lo primero que agregaría: métricas de aciertos de caché, latencia de PokéAPI y colisiones. |
 | Circuit breaker y rate limiting hacia PokéAPI | El caché y los reintentos acotados ya limitan la carga. Con más tráfico, Resilience4j en `PokeApiGateway`. |
+
+## Herramientas utilizadas
+
+| Para | Herramienta |
+|------|-------------|
+| Lenguaje y build | Java 21, Maven multi-módulo con wrapper |
+| Aplicación | Spring Boot 3.5 (WebFlux, Validation), Project Reactor |
+| Persistencia | PostgreSQL 17, R2DBC, Spring Data R2DBC, Flyway |
+| Caché | Caffeine |
+| Documentación de API | springdoc-openapi (Swagger UI), `requests.http` |
+| Tests | JUnit 5, AssertJ, reactor-test, MockWebServer, Testcontainers, Mockito (tests de la librería) |
+| Calidad | ArchUnit, JaCoCo |
+| Entorno y CI | Docker Compose, GitHub Actions |
+| Asistencia de IA | Claude Code, como indican los commits (`Co-Authored-By`) |
 
 ## Historia del proyecto
 
