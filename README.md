@@ -1,167 +1,309 @@
-[![CD Pipeline](https://github.com/SirSkaro/pokeapi-reactor/actions/workflows/maven-publish.yml/badge.svg?branch=v1.0.2)](https://github.com/SirSkaro/pokeapi-reactor/actions/workflows/maven-publish.yml)
-![Coverage](.github/badges/jacoco.svg)
-![Branches](.github/badges/branches.svg)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-# pokeapi-reactor
-A non-blocking, reactive API client for [PokeAPI](https://pokeapi.co/) with caching for Spring Boot projects.
+# Sistema de almacenamiento de Pokémon
 
-### Features
-* Simple, single [entry point](../master/src/main/java/skaro/pokeapi/client/PokeApiClient.java) for all client operations.
-* Non-blocking HTTP operations and non-blocking caching.
-* Fully customizable caching. Supports Spring Boot's generic [CacheManager](https://docs.spring.io/spring-boot/docs/1.3.0.M1/reference/html/boot-features-caching.html#_supported_cache_providers) for caching.
-* Caching and non-caching configurations.
+Challenge técnico construido sobre [pokeapi-reactor](https://github.com/SirSkaro/pokeapi-reactor) de **SirSkaro**
+(licencia MIT, ver [LICENSE](LICENSE)). El historial de git conserva los commits originales: el trabajo del challenge
+empieza después de `d6d372b`.
 
-## Getting started
-### Project Configuration
+| Módulo | Qué es |
+|--------|--------|
+| [`pokeapi-client`](pokeapi-client/README.md) | La librería original: cliente reactivo de PokéAPI. Migrada a Java 21 y Spring Boot 3.5, con los bugs corregidos. Sigue siendo usable por separado. |
+| `trainer-service` | Aplicación nueva: captura, almacenamiento y evolución de los Pokémon de un entrenador. |
 
-#### Properties
-You can (must) configure the location of the PokeAPI instance you want to use. Add the following property to your `application.properties`:
+**Por qué dos módulos.** El repositorio base no era una aplicación sino una librería publicada como paquete Maven.
+Mezclar ahí controllers y persistencia la habría roto para sus usuarios. Como módulos del mismo proyecto, la librería
+conserva su propósito y el servicio es un consumidor más.
+
+## Contenido
+
+- [Cómo levantarlo](#cómo-levantarlo)
+- [Arquitectura](#arquitectura)
+- [API](#api)
+- [Configuración](#configuración)
+- [Bugs encontrados en el código heredado](#bugs-encontrados-en-el-código-heredado)
+- [Interpretaciones del enunciado](#interpretaciones-del-enunciado)
+- [Guía para nuevos integrantes](#guía-para-nuevos-integrantes)
+- [Tests](#tests)
+- [Alternativas evaluadas y evolución futura](#alternativas-evaluadas-y-evolución-futura)
+
+Las decisiones están justificadas en [docs/adr](docs/adr) y el relevamiento previo en
+[docs/analisis-inicial.md](docs/analisis-inicial.md).
+
+## Cómo levantarlo
+
+Requisitos: JDK 21 y Docker.
+
+```bash
+docker compose up -d
+./mvnw install -DskipTests                  # instala pokeapi-client, del que depende el servicio
+./mvnw spring-boot:run -pl trainer-service
+```
+
+- API: `http://localhost:8080/api/v1/trainers/{trainerId}`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+
+Los tests levantan su propio Postgres con Testcontainers (Docker tiene que estar corriendo) y no usan la PokéAPI real:
+
+```bash
+./mvnw verify                                # cobertura en <módulo>/target/site/jacoco/index.html
+```
+
+## Arquitectura
+
+Hexagonal, con puertos solo en los bordes reales: HTTP, persistencia y PokéAPI.
+
+```mermaid
+flowchart LR
+    client([Cliente HTTP])
+    subgraph infraIn[infrastructure - entrada]
+        web[web<br/>controllers, DTOs, errores]
+    end
+    subgraph app[application]
+        usecases[usecase<br/>CapturePokemon, GetPokemonDetail,<br/>GetActiveTeam, GetBox,<br/>MovePokemon, EvolvePokemon]
+        ports{{port.out<br/>SpeciesCatalog, ItemCatalog,<br/>TrainerRepository, PokemonRepository,<br/>UnitOfWork}}
+    end
+    subgraph dom[domain - Java plano]
+        model[Trainer, PokemonInstance,<br/>SpeciesInfo, value objects]
+    end
+    subgraph infraOut[infrastructure - salida]
+        pokeapi[pokeapi<br/>caché, timeout, reintentos]
+        persistence[persistence<br/>R2DBC]
+    end
+    lib[[pokeapi-client]]
+    api[(PokéAPI)]
+    db[(PostgreSQL)]
+
+    client --> web --> usecases
+    usecases --> model
+    usecases --> ports
+    pokeapi -. implementa .-> ports
+    persistence -. implementa .-> ports
+    pokeapi --> lib --> api
+    persistence --> db
+```
+
+Recorrido de una captura:
+
+```mermaid
+sequenceDiagram
+    actor C as Cliente
+    participant W as PokemonController
+    participant U as CapturePokemon
+    participant K as SpeciesCatalog / ItemCatalog
+    participant D as PokemonInstance / Trainer
+    participant T as UnitOfWork
+    participant R as Repositorios
+
+    C->>W: POST /pokemon
+    W->>W: valida el formato (400) y arma los value objects (422)
+    W->>U: execute(command)
+    par en paralelo
+        U->>K: especie
+        U->>K: pokébola
+        U->>K: objeto equipado
+    end
+    K-->>U: modelo propio, desde caché o PokéAPI
+    U->>D: PokemonInstance.capture(...) valida habilidad, género y movimientos
+    U->>T: execute(...)
+    Note over T,R: transacción, se repite si hubo colisión
+    T->>R: busca al entrenador, o lo registra
+    T->>D: trainer.capture(...) decide slot o baúl
+    T->>R: guarda el ejemplar y el entrenador (control de versión)
+    T-->>W: ejemplar y ubicación
+    W-->>C: 201 + Location
+```
+
+Las llamadas a PokéAPI ocurren **antes** de abrir la transacción, para no retener una conexión a la base mientras se
+espera a un servicio externo.
+
+| Paquete | Contenido | Puede depender de |
+|---------|-----------|-------------------|
+| `domain` | Reglas de negocio. Java puro, inmutable salvo `Trainer`. | nada más |
+| `application` | Casos de uso y puertos de salida. | `domain`, Reactor |
+| `infrastructure` | Web, persistencia, PokéAPI y configuración de Spring. | todo |
+
+`ArchitectureTest` hace cumplir estas reglas con ArchUnit.
+
+## API
+
+Base: `/api/v1/trainers/{trainerId}`, con `trainerId` UUID. Hay una colección lista en [requests.http](requests.http).
+
+| Método | Ruta | Descripción | Respuestas |
+|--------|------|-------------|------------|
+| POST | `/pokemon` | Captura un ejemplar y lo ubica | 201, 400, 409, 422, 503 |
+| GET | `/pokemon/{pokemonId}` | Detalle completo | 200, 404 |
+| GET | `/team` | Equipo combinado con los datos de cada especie | 200 |
+| GET | `/box?page=0&size=20` | Baúl paginado | 200, 400 |
+| PUT | `/pokemon/{pokemonId}/location` | Mueve entre equipo y baúl | 200, 400, 404, 409, 422 |
+| POST | `/pokemon/{pokemonId}/evolutions` | Evoluciona un miembro del equipo | 200, 400, 404, 409, 422, 503 |
+
+```bash
+BASE=http://localhost:8080/api/v1/trainers/7c9e6679-7425-40de-944b-e07fc1f90ae7
+```
+
+**Capturar.** `effortValues`, `heldItem` y `shiny` son opcionales. `species` acepta nombre o id.
+
+```bash
+curl -i -X POST $BASE/pokemon -H 'Content-Type: application/json' -d '{
+  "species": "magikarp",
+  "ability": "swift-swim",
+  "nature": "JOLLY",
+  "gender": "FEMALE",
+  "shiny": true,
+  "individualValues": {"hp": 31, "attack": 31, "defense": 20, "specialAttack": 5, "specialDefense": 12, "speed": 31},
+  "effortValues": {"hp": 4, "attack": 252, "defense": 0, "specialAttack": 0, "specialDefense": 0, "speed": 252},
+  "moves": ["splash", "tackle"],
+  "heldItem": "leftovers",
+  "origin": {"pokeball": "ultra-ball", "capturedAt": "2024-05-01T10:30:00Z", "level": 15, "location": "kanto-route-22"}
+}'
+```
 
 ```
-skaro.pokeapi.base-uri=https://pokeapi.co/api/v2/ #or the url of your own instance
+HTTP/1.1 201 Created
+Location: /api/v1/trainers/7c9e6679-7425-40de-944b-e07fc1f90ae7/pokemon/9b3fa2f2-ed46-421e-bc4f-eb2dfc5dae1f
 ```
 
-You may also configure the max buffer size for the WebClient, which is used to fetch resources from PokeAPI.
-Its default value is 565000 bytes, while the API request for "/pokemon/mew" can grow over the time, you may want to increase it yourself to a higher value.
-To achieve this, add the following property to your `application.properties`:
+**Consultar.**
+
+```bash
+POKEMON=<id devuelto por la captura>
+
+curl $BASE/pokemon/$POKEMON
+curl $BASE/team
+curl "$BASE/box?page=0&size=20"
 ```
-skaro.pokeapi.max-buffer-size=565000
+
+`/team` agrega a cada ejemplar los tipos, stats base y sprite de su especie (el shiny si corresponde), más las **stats
+reales** calculadas con la fórmula oficial. Si PokéAPI no responde, devuelve 200 igualmente con `species: null`,
+`stats: null` y `degraded: true`.
+
+**Mover.** Sin `slot` se usa el primero libre. Es idempotente: mover a donde ya está no falla.
+
+```bash
+curl -X PUT $BASE/pokemon/$POKEMON/location -H 'Content-Type: application/json' -d '{"location": "BOX"}'
+curl -X PUT $BASE/pokemon/$POKEMON/location -H 'Content-Type: application/json' -d '{"location": "TEAM", "slot": 2}'
 ```
 
-#### Application Context
-Import one of pokeapi-reactor's configurations as well as specify your own [reactor.netty.http.client.HttpClient](https://projectreactor.io/docs/netty/release/api/reactor/netty/http/client/HttpClient.html) bean. Two configurations are available: caching and non-caching. Below is an example of a caching configuration which uses a flexible `HttpClient` tuned for high parallel throughput.
+**Evolucionar.** `ability` es opcional.
 
-```java
-@Configuration
-@Import(PokeApiReactorCachingConfiguration.class)
-@EnableCaching
-public class MyPokeApiReactorCachingConfiguration {
-	@Bean
-	public ConnectionProvider connectionProvider() {
-	    return ConnectionProvider.builder("Auto refresh & no connection limit")
-		    .maxIdleTime(Duration.ofSeconds(10))
-		    .maxConnections(500)
-		    .pendingAcquireMaxCount(-1)
-		    .build();
-	}
+```bash
+curl -X POST $BASE/pokemon/$POKEMON/evolutions -H 'Content-Type: application/json' -d '{"targetSpecies": "gyarados"}'
+```
 
-	@Bean
-	public HttpClient httpClient(ConnectionProvider connectionProvider) {
-		return HttpClient.create(connectionProvider)
-                  .compress(true)
-                  .resolver(DefaultAddressResolverGroup.INSTANCE);
-	}
+**Errores.** Siempre [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) (`application/problem+json`), con un `code`
+estable para que el cliente no dependa del texto:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Entity",
+  "status": 422,
+  "detail": "magikarp cannot have the ability levitate",
+  "instance": "/api/v1/trainers/7c9e6679-7425-40de-944b-e07fc1f90ae7/pokemon",
+  "code": "ABILITY_NOT_ALLOWED"
 }
 ```
-Or, if you'd rather not enable caching:
-```java
-@Configuration
-@Import(PokeApiReactorNonCachingConfiguration.class)
-public class MyPokeApiReactorNonCachingConfiguration {
-	@Bean
-	public ConnectionProvider connectionProvider() { ... }
-	
-	@Bean
-	public HttpClient httpClient(ConnectionProvider connectionProvider) { ... }
-}
-```
-Both the `PokeApiReactorCachingConfiguration` and `PokeApiReactorNonCachingConfiguration` will register the appropriate `PokeApiClient` bean.
 
-### Fetching a resource
-Inject the registered `PokeApiClient` into your class and request a resource.
-```java
-@Autowired
-private PokeApiClient pokeApiClient;
+| Estado | Cuándo | Códigos |
+|--------|--------|---------|
+| 400 | Payload o parámetros mal formados. Incluye `errors` por campo | `MALFORMED_REQUEST` |
+| 404 | El entrenador no tiene ese Pokémon | `POKEMON_NOT_FOUND` |
+| 409 | Estado actual incompatible | `STORAGE_FULL`, `TEAM_FULL`, `BOX_FULL`, `SLOT_OCCUPIED`, `CONCURRENT_UPDATE` |
+| 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `MISSING_ORIGIN_LOCATION`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
+| 503 | PokéAPI no responde. Incluye `Retry-After` | `CATALOG_UNAVAILABLE` |
 
-...
+## Configuración
 
-public void printPokemon() {
-   pokeApiClient.getResource(Pokemon.class, "pikachu")
-      .map(pokemon -> String.format("%s has %d forms", pokemon.getName(), pokemon.getForms().size()))
-      .subscribe(System.out::println);
-}
-```
-If you don't mind blocking, you can simply block for the resource.
-```java
-public void printPokemon() {
-   Pokemon pokemon = pokeApiClient.getResource(Pokemon.class, "pikachu").block();
-   String pokemonInfo = String.format("%s has %d forms", pokemon.getName(), pokemon.getForms().size()));
-   System.out.println(pokemonInfo);
-}
-```
+Cualquier propiedad puede definirse como variable de entorno (`trainer.team.max-size` → `TRAINER_TEAM_MAXSIZE`).
 
-### Following a resource
-Following links to other resources also has first-class support.
+| Propiedad | Default | Descripción |
+|-----------|---------|-------------|
+| `trainer.team.max-size` | `6` | Slots del equipo activo |
+| `trainer.box.max-size` | `30` | Capacidad del baúl. 30 es lo que entra en una caja de PC de los juegos |
+| `trainer.concurrency.max-retries` | `5` | Reintentos ante colisión de escrituras |
+| `trainer.concurrency.backoff` / `max-backoff` | `20ms` / `500ms` | Espera inicial y máxima entre reintentos |
+| `trainer.pokeapi.cache.ttl` | `24h` | Vida de las especies, cadenas e ítems en caché |
+| `trainer.pokeapi.cache.max-size` | `2000` | Entradas máximas por caché |
+| `trainer.pokeapi.resilience.timeout` | `3s` | Timeout por intento |
+| `trainer.pokeapi.resilience.max-retries` / `backoff` | `2` / `200ms` | Reintentos ante fallas transitorias |
+| `skaro.pokeapi.base-uri` | `https://pokeapi.co/api/v2/` | URL de PokéAPI. Debe terminar en `/` |
+| `skaro.pokeapi.max-bytes-to-buffer` | `2000000` | Tamaño máximo de respuesta |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `localhost`, `5432`, `trainer` | Conexión a Postgres, compartida con `docker-compose.yml`. Los defaults son solo para desarrollo local |
 
-```java
-public void printPokemonForms() {
-   pokeApiClient.getResource(Pokemon.class, "pikachu")
-      .flatMapMany(pokemon -> pokeApiClient.followResources(pokemon::getForms, PokemonForm.class))
-      .map(form -> String.format("Pikachu has a form called %s", form.getName()))
-      .subscribe(System.out::println);
-}
-```
-Again, with blocking:
-```java
-public void printPokemonForms() {
-   Pokemon pokemon = pokeApiClient.getResource(Pokemon.class, "pikachu").block();
-   List<PokemonForm> forms = pokeApiClient.followResources(pokemon::getForms, PokemonForm.class)
-      .collectList()
-      .block();
+## Bugs encontrados en el código heredado
 
-   for(PokemonForm form : forms) {
-      String formInfo = String.format("Pikachu has a form called %s", form.getName());
-      System.out.println(formInfo);
-   }
-}
-```
+Cada corrección tiene un test que fallaba antes y pasa después.
 
-### Maven Configuration
-The latest release can be pulled from GitHub's Apache Maven repository. To pull from their repository, you must add your GitHub credentials to your [settings.xml](https://maven.apache.org/settings.html) (located in `${user.home}/.m2/settings.xml`). You can read [GitHub's article about how to do that](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry). But for impatient programmer's, below is yet another guide to configure Maven to pull from GitHub that holds your hand a little more closely - I always appreciate it when people do that.
+| Bug | Corrección | Test |
+|-----|------------|------|
+| Los listados de distintos recursos compartían la entrada de caché: pedir `Ability` y después `Berry` devolvía abilities | La key incluye el tipo de recurso | `ReactiveCachingPokeApiClientListCacheTest` |
+| `Region` apuntaba a `pokemon-region` (400) | Apunta a `region` | `PokeApiReactorEndpointConfigurationTest` |
+| `CacheMono` está deprecado y además cacheaba **errores**: una falla transitoria se repetía hasta expirar | Se reemplazó por operadores de Reactor. Se quitó la dependencia `reactor-extra` | `ReactiveCacheManagerCacheFacadeTest` |
+| `Item.category` era una lista y PokéAPI devuelve un objeto: ningún ítem se podía leer | Es un único recurso | `RealPayloadDeserializationTest` |
+| `EvolutionChain` y otros cinco recursos tenían endpoint pero no implementaban `PokeApiResource`: no se podían pedir | Lo implementan, y el registro ahora lo exige en compilación | `RealPayloadDeserializationTest` |
+| El buffer por defecto (565 KB) no alcanzaba para `/pokemon/mew` (743 KB) | Pasa a 2 MB | `PokeApiReactorBaseConfigurationTest` |
+| `@Valid` en un `@Bean` no validaba: sin `base-uri` había un `NullPointerException` | `@Validated` en la clase de propiedades | `PokeApiReactorBaseConfigurationTest` |
+| El README documentaba `max-buffer-size`, que no existe | Es `max-bytes-to-buffer` | — |
 
+También se migraron `javax.validation` → `jakarta.validation` y `PropertyNamingStrategy` → `PropertyNamingStrategies`.
 
-#### Generate a token
-[Generate a PAT](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token) (Personal Access Token) with the `read:packages` privilege.
+## Interpretaciones del enunciado
 
-#### Add \<server\> and \<repository\> tags in settings.xml 
-Configure Maven to [authenticate when trying to pull from GitHub's Apache Maven repository](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry#authenticating-with-a-personal-access-token). If you don't have a settings.xml, create it under your .m2 directory. It should look something like this.
+| Tema | Decisión |
+|------|----------|
+| **IVs** ("6 estadísticas arrancando desde el valor 1 + genética de 0 a 31") | Las stats base son de la especie y vienen de PokéAPI. Los IVs (0–31) son el componente genético de cada ejemplar. |
+| **Límites** | Equipo 6, como en los juegos. Baúl 30, el tamaño de una caja. Ambos configurables. Si se reduce un límite, nadie pierde Pokémon: solo se bloquean nuevos ingresos. |
+| **Entrenador** | Se crea implícitamente en su primera captura. Sin autenticación, `trainerId` viene en el path. Un entrenador desconocido tiene equipo y baúl vacíos (200). |
+| **Equipo vacío** | Permitido: el enunciado no lo prohíbe. |
+| **OT** | Es quien captura, no un dato del request: así no se puede falsificar, y queda separado del dueño actual si en el futuro hay intercambios. |
+| **Naturalezas** | Enum en el dominio. Son 25 desde 2002 y las reglas dependen de ellas: consultarlas agregaría una falla posible sin aportar información. |
+| **Pokéball** | Además de existir como ítem, tiene que ser una pokébola según su categoría. Capturar con una poción es 422. |
+| **Ubicación de origen** | Texto libre (hasta 100 caracteres). El enunciado no pide validarla. |
+| **Especies con varias formas** | Se usa la variedad por defecto (`wormadam` → `wormadam-plant`). Las formas regionales no se modelan. |
+| **Especie o ítem inexistente** | 422: el formato es correcto, el contenido no. |
+| **Género al evolucionar** | Se preserva. Si la especie destino no lo admite (Kirlia hembra → Gallade), es 422: es una invariante del ejemplar, no un requisito situacional. Por eso Nincada → Shedinja no es posible. |
+| **Movimientos al evolucionar** | Se conservan aunque la nueva especie no pueda aprenderlos, como en los juegos. |
 
-```xml
-<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
-                      http://maven.apache.org/xsd/settings-1.0.0.xsd">
+## Guía para nuevos integrantes
 
-  <activeProfiles>
-    <activeProfile>github</activeProfile>
-  </activeProfiles>
+Para entender qué hace el sistema, empezá por `application/usecase`: cada clase es una operación.
 
-  <profiles>
-    <profile>
-      <id>github</id>
-      <repositories>
-        <repository>
-          <id>central</id>
-          <url>https://repo1.maven.org/maven2</url>
-        </repository>
-        <repository>
-          <id>github-skaro-pokeapi-reactor</id>
-          <url>https://maven.pkg.github.com/SirSkaro/pokeapi-reactor</url>
-        </repository>
-      </repositories>
-    </profile>
-  </profiles>
+Ejemplo: agregar "liberar un Pokémon".
 
-  <servers>
-    <server>
-      <id>github-skaro-pokeapi-reactor</id>
-      <username>YOUR USERNAME</username>
-      <password>YOUR TOKEN YOU JUST CREATED</password>
-    </server>
-  </servers>
-</settings>
-```
+1. **Regla.** Escribí el test en `TrainerTest` y después `trainer.release(pokemonId)`. Las reglas viven en el dominio, no en el caso de uso.
+2. **Puerto**, solo si hace falta algo nuevo del exterior. Por ejemplo `PokemonRepository.remove(id)`, con su implementación en `R2dbcPokemonRepository` y su test en `PersistenceTest`. Actualizá también el fake de `application/port`.
+3. **Caso de uso.** `ReleasePokemon` en `application/usecase`, sin Spring, con su test sobre los fakes. Si modifica datos, usá `unitOfWork.execute(...)` y **volvé a leer adentro** todo lo que vas a modificar: el bloque puede repetirse.
+4. **Bean.** Declaralo en `UseCaseConfiguration`.
+5. **Endpoint.** Método en `PokemonController`, DTOs en el mismo paquete, y test en `*ApiTest`. Documentá los errores con `@Problem`.
+6. **Errores.** Usá `RuleViolationException` con un código nuevo (422) o extendé `StorageConflictException` (409). El handler no cambia.
+7. `./mvnw verify`.
 
+## Tests
 
+| Nivel | Cómo | Dónde |
+|-------|------|-------|
+| Dominio | JUnit puro, con los valores de borde | `domain/**` |
+| Casos de uso | Fakes en memoria y `StepVerifier` | `application/usecase` |
+| PokéAPI | MockWebServer con respuestas reales grabadas, recortadas en los campos que no se usan | `infrastructure/pokeapi` |
+| Persistencia y concurrencia | Testcontainers | `PersistenceTest` |
+| HTTP de punta a punta | `WebTestClient` + Testcontainers + MockWebServer | `infrastructure/web` |
+| Arquitectura | ArchUnit | `ArchitectureTest` |
 
+## Alternativas evaluadas y evolución futura
+
+| Alternativa | Por qué no ahora |
+|-------------|------------------|
+| Spring MVC + virtual threads (Java 21) | Código más simple y hoy sería mi primera opción para un servicio nuevo desde cero. La librería base ya es reactiva, así que WebFlux evita bloquear en cada llamada. Como el dominio no conoce Reactor, migrar afectaría solo a los bordes. |
+| MongoDB reactivo | El ejemplar encaja bien como documento, pero los límites y slots se protegen mejor con constraints y transacciones relacionales. |
+| Redis como caché distribuida | Con una instancia alcanza Caffeine. Con varias, evita que cada una caliente su caché. |
+| JWT | Fuera de alcance. El `trainerId` saldría del token en vez del path. |
+| Eventos de dominio (`PokemonCaptured`, `PokemonEvolved`) a Kafka | Sin consumidores todavía. Se publicarían con un outbox en la misma transacción. |
+| Observabilidad (Micrometer, tracing) | Lo primero que agregaría: métricas de aciertos de caché, latencia de PokéAPI y colisiones. |
+| Circuit breaker y rate limiting hacia PokéAPI | El caché y los reintentos acotados ya limitan la carga. Con más tráfico, Resilience4j en `PokeApiGateway`. |
+
+## Historia del proyecto
+
+El repositorio nació como **pokeapi-reactor**: *a non-blocking, reactive API client for
+[PokeAPI](https://pokeapi.co/) with caching for Spring Boot projects*. Su documentación de uso se conserva en
+[pokeapi-client/README.md](pokeapi-client/README.md).
