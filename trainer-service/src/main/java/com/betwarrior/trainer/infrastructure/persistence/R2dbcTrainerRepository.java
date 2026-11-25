@@ -17,6 +17,9 @@ import reactor.core.publisher.Mono;
 
 public class R2dbcTrainerRepository implements TrainerRepository {
 
+    private static final String DELETE_MISSING_STORAGE =
+            "DELETE FROM storage WHERE trainer_id = :trainer AND pokemon_id <> ALL(:pokemon)";
+
     private static final String UPSERT_STORAGE = """
             INSERT INTO storage (trainer_id, pokemon_id, location, slot)
             SELECT :trainer, placed.* FROM unnest(:pokemon, :locations, :slots) AS placed
@@ -55,9 +58,21 @@ public class R2dbcTrainerRepository implements TrainerRepository {
         List<StorageRow> rows = trainer.storage().entrySet().stream()
                 .map(entry -> toRow(trainer.id(), entry.getKey(), entry.getValue()))
                 .toList();
+        UUID[] pokemon = column(rows, StorageRow::pokemonId, UUID[]::new);
+        return deleteMissing(trainer.id(), pokemon).then(upsert(trainer.id(), pokemon, rows));
+    }
+
+    private Mono<Void> deleteMissing(TrainerId trainer, UUID[] pokemon) {
+        return template.getDatabaseClient().sql(DELETE_MISSING_STORAGE)
+                .bind("trainer", trainer.value())
+                .bind("pokemon", pokemon)
+                .then();
+    }
+
+    private Mono<Void> upsert(TrainerId trainer, UUID[] pokemon, List<StorageRow> rows) {
         return template.getDatabaseClient().sql(UPSERT_STORAGE)
-                .bind("trainer", trainer.id().value())
-                .bind("pokemon", column(rows, StorageRow::pokemonId, UUID[]::new))
+                .bind("trainer", trainer.value())
+                .bind("pokemon", pokemon)
                 .bind("locations", column(rows, StorageRow::location, String[]::new))
                 .bind("slots", column(rows, StorageRow::slot, Integer[]::new))
                 .then();

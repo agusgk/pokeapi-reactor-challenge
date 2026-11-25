@@ -21,7 +21,9 @@ import com.betwarrior.trainer.domain.trainer.Trainer;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
 import com.betwarrior.trainer.infrastructure.PostgresContainerConfiguration;
 import com.betwarrior.trainer.infrastructure.config.PersistenceConfiguration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -109,6 +111,28 @@ class PersistenceTest {
     }
 
     @Test
+    void forgetsThePokemonATrainerNoLongerHas() {
+        PokemonId kept = capture().block();
+        PokemonId released = capture().block();
+
+        trainers.save(without(released, trainers.findById(ash).block())).block();
+
+        assertThat(trainers.findById(ash).block().storage()).containsOnlyKeys(kept);
+    }
+
+    @Test
+    void aPokemonCanChangeOwner() {
+        PokemonId traded = capture().block();
+        Trainer misty = Trainer.register(new TrainerId(UUID.randomUUID()));
+        misty.capture(traded, POLICY);
+
+        trainers.save(without(traded, trainers.findById(ash).block())).then(trainers.save(misty)).block();
+
+        assertThat(trainers.findById(ash).block().storage()).isEmpty();
+        assertThat(trainers.findById(misty.id()).block().storage()).containsOnlyKeys(traded);
+    }
+
+    @Test
     void pagesTheBoxInTheOrderPokemonArrived() {
         List<PokemonId> arrivals = Flux.range(0, 9).concatMap(i -> capture()).collectList().block();
 
@@ -190,6 +214,12 @@ class PersistenceTest {
                 .verifyError(ConcurrentUpdateException.class);
 
         assertThat(attempts).hasValue(21);
+    }
+
+    private Trainer without(PokemonId pokemon, Trainer trainer) {
+        Map<PokemonId, Location> remaining = new HashMap<>(trainer.storage());
+        remaining.remove(pokemon);
+        return Trainer.restore(trainer.id(), trainer.version(), remaining);
     }
 
     private List<PokemonId> boxedIds(long offset, int limit) {

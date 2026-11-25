@@ -12,7 +12,8 @@ Hay que guardar ejemplares y ubicaciones, con límites y slots que no se pueden 
 - IVs y EVs en columnas propias, no JSON: son un conjunto fijo y consultable. Los movimientos son `TEXT[]`.
 - En la base van las constraints que protegen contra concurrencia (slot único, slot solo en el equipo). Los rangos de
   negocio quedan en el dominio para no duplicar reglas.
-- `storage` se guarda con un único upsert que solo toca las filas que cambiaron.
+- `storage` se guarda en dos pasos: se borra lo que el entrenador ya no tiene y un único upsert toca solo las filas que
+  cambiaron. Así lo guardado siempre coincide con el agregado.
 - **Flyway** usa JDBC solo al arrancar. Por eso conviven ambos drivers.
 
 ## Alternativas
