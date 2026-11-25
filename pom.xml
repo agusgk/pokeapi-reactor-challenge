@@ -6,83 +6,42 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>2.4.3</version>
-		<relativePath /> <!-- lookup parent from repository -->
+		<version>3.5.16</version>
+		<relativePath />
 	</parent>
-	<groupId>skaro.pokeapi</groupId>
-	<artifactId>pokeapi-reactor</artifactId>
-	<version>1.0.7</version>
-	<name>pokeapi-reactor</name>
-	<description>Non-blocking, reactive API client for PokeAPI</description>
+	<groupId>com.betwarrior</groupId>
+	<artifactId>pokemon-challenge</artifactId>
+	<version>1.0.0-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	<name>pokemon-challenge</name>
+	<description>PokeAPI reactive client and the trainer service built on top of it</description>
+
+	<modules>
+		<module>pokeapi-client</module>
+	</modules>
+
 	<properties>
-		<java.version>11</java.version>
+		<java.version>21</java.version>
+		<jacoco.version>0.8.16</jacoco.version>
+		<mockwebserver.version>4.12.0</mockwebserver.version>
 	</properties>
-	<dependencies>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webflux</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-validation</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>io.projectreactor</groupId>
-			<artifactId>reactor-core</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>io.projectreactor.addons</groupId>
-			<artifactId>reactor-extra</artifactId>
-		</dependency>
-		<dependency>
-			<groupId>io.projectreactor.netty</groupId>
-			<artifactId>reactor-netty</artifactId>
-		</dependency>
 
-
-		<!-- test dependencies -->
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>io.projectreactor</groupId>
-			<artifactId>reactor-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.squareup.okhttp3</groupId>
-			<artifactId>okhttp</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
-			<groupId>com.squareup.okhttp3</groupId>
-			<artifactId>mockwebserver</artifactId>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>com.squareup.okhttp3</groupId>
+				<artifactId>mockwebserver</artifactId>
+				<version>${mockwebserver.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>
 			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-				<configuration>
-					<skip>true</skip>
-				</configuration>
-			</plugin>
-			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
-				<version>0.8.7</version>
-				<configuration>
-					<excludes>
-						<exclude>**/*Configuration.class</exclude> <!-- Exclude @Configuration classes -->
-						<exclude>**/*Properties.class</exclude> <!-- Exclude properties classes -->
-						<exclude>skaro/pokeapi/resource/**/*</exclude> <!-- Exclude POJOs -->
-					</excludes>
-				</configuration>
+				<version>${jacoco.version}</version>
 				<executions>
 					<execution>
 						<goals>
@@ -100,13 +59,5 @@
 			</plugin>
 		</plugins>
 	</build>
-
-	<distributionManagement>
-		<repository>
-			<id>github</id>
-			<name>PokeAPI Reactor Packages</name>
-			<url>https://maven.pkg.github.com/SirSkaro/pokeapi-reactor</url>
-		</repository>
-	</distributionManagement>
 
 </project>
