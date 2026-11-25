@@ -1,8 +1,6 @@
 package skaro.pokeapi.cache;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,15 +11,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.cache.support.SimpleValueWrapper;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.Signal;
 import reactor.test.StepVerifier;
 import skaro.pokeapi.resource.pokemon.Pokemon;
 
@@ -41,11 +38,9 @@ public class ReactiveCacheManagerCacheFacadeTest {
 	}
 	
 	@Test
-	@SuppressWarnings("unchecked")
 	public void getTest_cacheMiss() {
 		String key = UUID.randomUUID().toString();
 		Pokemon value = new Pokemon();
-		ArgumentCaptor<Signal<Pokemon>> cachedValueCaptor = ArgumentCaptor.forClass(Signal.class);
 		
 		when(cacheManager.getCache(value.getClass().getName()))
 			.thenReturn(cache);
@@ -60,10 +55,7 @@ public class ReactiveCacheManagerCacheFacadeTest {
 			.expectComplete()
 			.verify();
 	
-		verify(cache).put(eq(key), cachedValueCaptor.capture());
-		
-		Pokemon cachedValue = cachedValueCaptor.getValue().get();
-		assertEquals(value, cachedValue);
+		verify(cache).put(key, value);
 	}
 	
 	@Test
@@ -74,7 +66,7 @@ public class ReactiveCacheManagerCacheFacadeTest {
 		when(cacheManager.getCache(value.getClass().getName()))
 			.thenReturn(cache);
 		when(cache.get(key))
-			.thenReturn(new SimpleValueWrapper(Signal.next(value)));
+			.thenReturn(new SimpleValueWrapper(value));
 		
 		CacheSpec<Pokemon> cacheSpec = CacheSpec.get(Pokemon.class, key)
 				.orCache(() -> Mono.empty());
@@ -116,9 +108,9 @@ public class ReactiveCacheManagerCacheFacadeTest {
 		when(cacheManager.getCache(Pokemon.class.getName()))
 			.thenReturn(cache);
 		when(cache.get(key1))
-			.thenReturn(new SimpleValueWrapper(Signal.next(value1)));
+			.thenReturn(new SimpleValueWrapper(value1));
 		when(cache.get(key2))
-			.thenReturn(new SimpleValueWrapper(Signal.next(value2)));
+			.thenReturn(new SimpleValueWrapper(value2));
 		
 		CacheSpec<Pokemon> cacheSpec1 = CacheSpec.get(Pokemon.class, key1)
 				.orCache(() -> Mono.just(value1));
@@ -131,6 +123,25 @@ public class ReactiveCacheManagerCacheFacadeTest {
 			.expectComplete()
 			.verify();
 	}
-	
+
+	@Test
+	public void getTest_errorsAreNotCached() {
+		when(cacheManager.getCache(Pokemon.class.getName()))
+			.thenReturn(new ConcurrentMapCache(Pokemon.class.getName()));
+		Pokemon value = new Pokemon();
+		
+		CacheSpec<Pokemon> failingSpec = CacheSpec.get(Pokemon.class, "ditto")
+				.orCache(() -> Mono.error(new IllegalStateException("PokeAPI is down")));
+		CacheSpec<Pokemon> recoveredSpec = CacheSpec.get(Pokemon.class, "ditto")
+				.orCache(() -> Mono.just(value));
+		
+		StepVerifier.create(facade.get(failingSpec))
+			.expectError(IllegalStateException.class)
+			.verify();
+		StepVerifier.create(facade.get(recoveredSpec))
+			.expectNext(value)
+			.expectComplete()
+			.verify();
+	}
 	
 }
