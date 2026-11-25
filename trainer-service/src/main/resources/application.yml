@@ -12,6 +12,9 @@ spring:
   jackson:
     mapper:
       accept-case-insensitive-enums: true
+    deserialization:
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
 
 skaro:
   pokeapi:

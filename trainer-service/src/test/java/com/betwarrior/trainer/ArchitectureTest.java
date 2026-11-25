@@ -1,7 +1,5 @@
 package com.betwarrior.trainer;
 
-import static com.tngtech.archunit.base.DescribedPredicate.not;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -40,7 +38,7 @@ class ArchitectureTest {
             .resideInAnyPackage("..infrastructure.persistence..", "..infrastructure.pokeapi..");
 
     @ArchTest
-    static final ArchRule PORTS_ARE_IMPLEMENTED_OUTSIDE = noClasses()
-            .that(not(resideInAnyPackage(INFRASTRUCTURE)))
+    static final ArchRule NOTHING_DEPENDS_ON_THE_INFRASTRUCTURE = noClasses()
+            .that().resideOutsideOfPackage(INFRASTRUCTURE)
             .should().dependOnClassesThat().resideInAPackage(INFRASTRUCTURE);
 }

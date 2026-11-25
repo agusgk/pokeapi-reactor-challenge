@@ -294,7 +294,7 @@ Ejemplo: agregar "liberar un Pokémon".
 
 | Alternativa | Por qué no ahora |
 |-------------|------------------|
-| Spring MVC + virtual threads (Java 21) | Código más simple y hoy sería mi primera opción para un servicio nuevo desde cero. La librería base ya es reactiva, así que WebFlux evita bloquear en cada llamada. Como el dominio no conoce Reactor, migrar afectaría solo a los bordes. |
+| Spring MVC + virtual threads (Java 21) | Código más simple, y una muy buena opción para un servicio nuevo desde cero. Pero la librería base ya es reactiva, así que WebFlux evita bloquear en cada llamada. Como el dominio no conoce Reactor, migrar afectaría solo a los bordes. |
 | MongoDB reactivo | El ejemplar encaja bien como documento, pero los límites y slots se protegen mejor con constraints y transacciones relacionales. |
 | Redis como caché distribuida | Con una instancia alcanza Caffeine. Con varias, evita que cada una caliente su caché. |
 | JWT | Fuera de alcance. El `trainerId` saldría del token en vez del path. |

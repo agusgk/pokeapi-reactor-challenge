@@ -74,6 +74,19 @@ class PokeApiSpeciesCatalogTest extends PokeApiCatalogTestSupport {
     }
 
     @Test
+    void someSpeciesHaveNoEvolutionChainYet() {
+        pokeApi.respondOnce("/pokemon-species/pikachu", new MockResponse()
+                .addHeader("Content-Type", "application/json")
+                .setBody("""
+                        {"id": 25, "name": "pikachu", "gender_rate": 4, "evolution_chain": null, "varieties": [
+                          {"is_default": true, "pokemon": {"name": "pikachu"}}]}"""));
+
+        StepVerifier.create(catalog.findSpecies("pikachu"))
+                .assertNext(pikachu -> assertThat(pikachu.evolutionChainId()).isNull())
+                .verifyComplete();
+    }
+
+    @Test
     void isEmptyForAnUnknownSpecies() {
         StepVerifier.create(catalog.findSpecies("agumon")).verifyComplete();
     }

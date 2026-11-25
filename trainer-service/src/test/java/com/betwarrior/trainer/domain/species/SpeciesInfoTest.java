@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.betwarrior.trainer.domain.exception.RuleViolationException;
 import com.betwarrior.trainer.domain.pokemon.Gender;
+import com.betwarrior.trainer.domain.pokemon.Stats;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -63,5 +66,11 @@ class SpeciesInfoTest {
     @Test
     void aShinyWithoutSpriteFallsBackToTheNormalOne() {
         assertThat(new Sprites("normal.png", null).forShiny(true)).isEqualTo("normal.png");
+    }
+
+    @Test
+    void everySpeciesHasAnAbility() {
+        assertThatThrownBy(() -> new SpeciesInfo(1, "x", List.of(), new Stats(1, 1, 1, 1, 1, 1), List.of(), Set.of(),
+                new GenderRate(0), new Sprites(null, null), null)).isInstanceOf(IllegalArgumentException.class);
     }
 }

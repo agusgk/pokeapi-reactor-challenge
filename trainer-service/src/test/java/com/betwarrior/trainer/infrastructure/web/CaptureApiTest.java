@@ -175,6 +175,22 @@ class CaptureApiTest extends ApiTestSupport {
                 .exchange(), 400, "MALFORMED_REQUEST");
     }
 
+    static Stream<Map<String, Object>> silentlyCoercibleRequests() {
+        Map<String, Object> fractionalStats = stats(0, 1, 1, 1, 1, 1);
+        fractionalStats.put("hp", 31.9);
+        return Stream.of(
+                pikachuWith("individualValues", fractionalStats),
+                pikachuWithOrigin("level", 5.5),
+                pikachuWith("nature", 3),
+                pikachuWith("gender", 0));
+    }
+
+    @ParameterizedTest
+    @MethodSource("silentlyCoercibleRequests")
+    void valuesOfTheWrongTypeAreNotCoerced(Map<String, Object> request) {
+        expectProblem(capture(request), 400, "MALFORMED_REQUEST");
+    }
+
     @Test
     void theTrainerIdMustBeAUuid() {
         expectProblem(http.get().uri("/api/v1/trainers/ash/team").exchange(), 400, "MALFORMED_REQUEST");
@@ -216,7 +232,7 @@ class CaptureApiTest extends ApiTestSupport {
     }
 
     @Test
-    void theRequestMayOmitUnknownFields() {
+    void unknownFieldsAreIgnored() {
         Map<String, Object> request = new HashMap<>(pikachu());
         request.put("somethingElse", 1);
 
