@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: trainer-service
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trainer}
+    username: ${DB_USER:trainer}
+    password: ${DB_PASSWORD:trainer}
+  flyway:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trainer}
+    user: ${spring.r2dbc.username}
+    password: ${spring.r2dbc.password}
+  jackson:
+    mapper:
+      accept-case-insensitive-enums: true
+
+skaro:
+  pokeapi:
+    base-uri: https://pokeapi.co/api/v2/
+
+trainer:
+  team:
+    max-size: 6
+  box:
+    max-size: 30
+  concurrency:
+    max-retries: 5
+    backoff: 20ms
+    max-backoff: 500ms
+  pokeapi:
+    cache:
+      ttl: 24h
+      max-size: 2000
+    resilience:
+      timeout: 3s
+      max-retries: 2
+      backoff: 200ms
