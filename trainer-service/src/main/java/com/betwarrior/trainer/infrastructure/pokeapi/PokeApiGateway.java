@@ -3,6 +3,8 @@ package com.betwarrior.trainer.infrastructure.pokeapi;
 import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -13,6 +15,8 @@ import skaro.pokeapi.resource.PokeApiResource;
 
 /** Adds timeout, retries and error translation to every PokeAPI call. */
 public class PokeApiGateway {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PokeApiGateway.class);
 
     private final PokeApiClient client;
     private final PokeApiProperties.Resilience resilience;
@@ -28,6 +32,8 @@ public class PokeApiGateway {
                 .retryWhen(retryTransientFailures())
                 .onErrorResume(WebClientResponseException.NotFound.class, notFound -> Mono.empty())
                 .map(mapper)
+                .doOnError(failure -> LOG.warn("Could not fetch {} {}: {}", resource.getSimpleName(), nameOrId,
+                        failure.toString()))
                 .onErrorMap(CatalogUnavailableException::new);
     }
 
