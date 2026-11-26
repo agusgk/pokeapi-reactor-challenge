@@ -195,6 +195,47 @@ class CaptureApiTest extends ApiTestSupport {
     }
 
     @Test
+    void validationMessagesAreInEnglishWhateverTheLanguage() {
+        http.post().uri("/api/v1/trainers/{id}/pokemon", trainerId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "es-AR")
+                .bodyValue(pikachuWith("species", null))
+                .exchange()
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.detail").isEqualTo("The request has invalid fields")
+                .jsonPath("$.errors[0].message").isEqualTo("must not be null");
+    }
+
+    @Test
+    void theDetailOfABrokenRuleNamesWhatWasWrong() {
+        capture(pikachuWith("ability", "levitate")).expectBody()
+                .jsonPath("$.detail").isEqualTo("pikachu cannot have the ability levitate");
+    }
+
+    @Test
+    void errorsSolvedByTheFrameworkAlsoUseTheMessages() {
+        http.patch().uri("/api/v1/trainers/{id}/pokemon", trainerId).exchange()
+                .expectStatus().isEqualTo(405)
+                .expectBody().jsonPath("$.detail").isEqualTo("The method PATCH is not allowed here");
+        http.post().uri("/api/v1/trainers/{id}/pokemon", trainerId)
+                .contentType(MediaType.TEXT_PLAIN)
+                .bodyValue("pikachu")
+                .exchange()
+                .expectStatus().isEqualTo(415)
+                .expectBody().jsonPath("$.detail").isEqualTo("The content type text/plain is not supported");
+        http.get().uri("/api/v1/nothing").exchange()
+                .expectStatus().isNotFound()
+                .expectBody().jsonPath("$.detail").isEqualTo("There is nothing at this path");
+        http.post().uri("/api/v1/trainers/{id}/pokemon", trainerId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"species\": \"" + "a".repeat(300_000) + "\"}")
+                .exchange()
+                .expectStatus().isEqualTo(413)
+                .expectBody().jsonPath("$.detail").isEqualTo("The request body is too large");
+    }
+
+    @Test
     void namesTheAcceptedValuesOfAnInvalidEnum() {
         capture(pikachuWith("nature", "FURIOUS")).expectStatus().isBadRequest()
                 .expectBody()

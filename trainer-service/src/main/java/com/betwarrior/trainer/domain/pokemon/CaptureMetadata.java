@@ -23,21 +23,21 @@ public record CaptureMetadata(
         capturedAt = capturedAt.truncatedTo(ChronoUnit.MICROS);
         Objects.requireNonNull(initialLevel);
         if (originLocation == null || originLocation.isBlank()) {
-            throw new RuleViolationException("MISSING_ORIGIN_LOCATION", "The origin location is required");
+            throw new RuleViolationException("MISSING_ORIGIN_LOCATION", "error.capture.missing-location");
         }
     }
 
     public static CaptureMetadata register(TrainerId originalTrainer, Item ball, Instant capturedAt,
             Level initialLevel, String originLocation, Clock clock) {
         if (!ball.pokeball()) {
-            throw new RuleViolationException("NOT_A_POKEBALL", "%s is not a pokeball".formatted(ball.name()));
+            throw new RuleViolationException("NOT_A_POKEBALL", "error.capture.not-a-pokeball", ball.name());
         }
         if (capturedAt.isAfter(clock.instant())) {
-            throw new RuleViolationException("CAPTURE_IN_THE_FUTURE", "The capture date cannot be in the future");
+            throw new RuleViolationException("CAPTURE_IN_THE_FUTURE", "error.capture.in-the-future");
         }
         if (capturedAt.isBefore(FIRST_GAMES)) {
             throw new RuleViolationException("CAPTURE_BEFORE_THE_FIRST_GAMES",
-                    "The capture date cannot be before %s".formatted(FIRST_GAMES));
+                    "error.capture.before-the-first-games", FIRST_GAMES);
         }
         return new CaptureMetadata(originalTrainer, ball.name(), capturedAt, initialLevel, originLocation);
     }

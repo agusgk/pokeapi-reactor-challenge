@@ -54,7 +54,7 @@ public record PokemonInstance(
     private PokemonInstance evolve(SpeciesInfo target, EvolutionChain chain, AbilitySlot newAbility) {
         if (!chain.allowsDirectEvolution(species.name(), target.name())) {
             throw new RuleViolationException("INVALID_EVOLUTION",
-                    "%s does not evolve directly into %s".formatted(species.name(), target.name()));
+                    "error.evolution.not-direct", species.name(), target.name());
         }
         requireGenderAllowedBy(target, genetics.gender());
         return new PokemonInstance(id, SpeciesRef.to(target), genetics, effortValues, newAbility, level, moves,
@@ -64,7 +64,7 @@ public record PokemonInstance(
     private static void requireGenderAllowedBy(SpeciesInfo species, Gender gender) {
         if (!species.genderRate().allows(gender)) {
             throw new RuleViolationException("GENDER_NOT_ALLOWED",
-                    "%s cannot be %s".formatted(species.name(), gender));
+                    "error.gender.not-allowed", species.name(), gender);
         }
     }
 }

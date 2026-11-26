@@ -11,8 +11,7 @@ public record EffortValues(Stats values) {
     public EffortValues {
         RANGE.check(values);
         if (values.total() > MAX_TOTAL) {
-            throw new RuleViolationException(CODE,
-                    "Effort values must add up to %d at most but were %d".formatted(MAX_TOTAL, values.total()));
+            throw new RuleViolationException(CODE, "error.effort-values.total", MAX_TOTAL, values.total());
         }
     }
 

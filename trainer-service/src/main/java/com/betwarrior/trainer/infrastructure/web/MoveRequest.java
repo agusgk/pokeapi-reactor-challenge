@@ -11,7 +11,7 @@ record MoveRequest(
         @Schema(nullable = true, description = "First free slot when absent. Only for TEAM") Integer slot) {
 
     @JsonIgnore
-    @AssertTrue(message = "slot is only allowed in the team")
+    @AssertTrue(message = "{validation.slot-only-in-team}")
     boolean isSlotOnlyForTeam() {
         return slot == null || location == LocationType.TEAM;
     }

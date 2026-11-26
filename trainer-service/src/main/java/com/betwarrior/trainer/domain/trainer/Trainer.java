@@ -78,7 +78,7 @@ public final class Trainer {
     public void requireInTeam(PokemonId pokemon) {
         if (isBoxed(pokemon)) {
             throw new RuleViolationException("NOT_IN_TEAM",
-                    "Pokemon %s is not in the active team".formatted(pokemon.value()));
+                    "error.team.not-a-member", pokemon.value());
         }
     }
 
@@ -159,7 +159,7 @@ public final class Trainer {
     private void requireExistingSlot(int slot, StoragePolicy policy) {
         if (slot < 1 || slot > policy.maxTeamSize()) {
             throw new RuleViolationException("INVALID_SLOT",
-                    "Team slot must be between 1 and %d but was %d".formatted(policy.maxTeamSize(), slot));
+                    "error.slot.out-of-range", policy.maxTeamSize(), slot);
         }
     }
 }

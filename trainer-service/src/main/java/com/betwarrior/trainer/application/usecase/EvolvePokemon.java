@@ -57,7 +57,7 @@ public class EvolvePokemon {
                 .mapNotNull(SpeciesInfo::evolutionChainId)
                 .flatMap(speciesCatalog::findEvolutionChain)
                 .switchIfEmpty(Mono.error(() -> new RuleViolationException("INVALID_EVOLUTION",
-                        "%s does not evolve".formatted(species))));
+                        "error.evolution.none", species)));
     }
 
     /** @param ability null to keep the ability slot of the current species */

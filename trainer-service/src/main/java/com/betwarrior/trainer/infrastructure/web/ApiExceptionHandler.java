@@ -10,10 +10,12 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -38,43 +40,51 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(ApiExceptionHandler.class);
     private static final String RETRY_AFTER_SECONDS = "5";
 
-    @ExceptionHandler
-    ProblemDetail handle(RuleViolationException violation) {
-        return problem(HttpStatus.UNPROCESSABLE_ENTITY, violation);
+    private final MessageSource messages;
+
+    ApiExceptionHandler(MessageSource messages) {
+        this.messages = messages;
+        setMessageSource(messages);
     }
 
     @ExceptionHandler
-    ProblemDetail handle(StorageConflictException conflict) {
-        return problem(HttpStatus.CONFLICT, conflict);
+    ProblemDetail handle(RuleViolationException violation, ServerWebExchange exchange) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, violation, exchange);
     }
 
     @ExceptionHandler
-    ProblemDetail handle(PokemonNotFoundException notFound) {
-        return problem(HttpStatus.NOT_FOUND, notFound);
+    ProblemDetail handle(StorageConflictException conflict, ServerWebExchange exchange) {
+        return problem(HttpStatus.CONFLICT, conflict, exchange);
     }
 
     @ExceptionHandler
-    ProblemDetail handle(ConcurrentUpdateException conflict) {
-        return problem(HttpStatus.CONFLICT, "CONCURRENT_UPDATE", conflict.getMessage());
+    ProblemDetail handle(PokemonNotFoundException notFound, ServerWebExchange exchange) {
+        return problem(HttpStatus.NOT_FOUND, notFound, exchange);
     }
 
     @ExceptionHandler
-    ResponseEntity<ProblemDetail> handle(CatalogUnavailableException unavailable) {
+    ProblemDetail handle(ConcurrentUpdateException conflict, ServerWebExchange exchange) {
+        return problem(HttpStatus.CONFLICT, "CONCURRENT_UPDATE", message("error.concurrent-update", exchange));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> handle(CatalogUnavailableException unavailable, ServerWebExchange exchange) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
-                .body(problem(HttpStatus.SERVICE_UNAVAILABLE, "CATALOG_UNAVAILABLE", unavailable.getMessage()));
+                .body(problem(HttpStatus.SERVICE_UNAVAILABLE, "CATALOG_UNAVAILABLE",
+                        message("error.catalog.unavailable", exchange)));
     }
 
     @ExceptionHandler
-    ProblemDetail handle(Exception unexpected) {
+    ProblemDetail handle(Exception unexpected, ServerWebExchange exchange) {
         LOG.error("Unexpected error", unexpected);
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "UNEXPECTED_ERROR", "An unexpected error occurred");
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "UNEXPECTED_ERROR", message("error.unexpected", exchange));
     }
 
     @Override
     protected Mono<ResponseEntity<Object>> handleWebExchangeBindException(WebExchangeBindException invalid,
             HttpHeaders headers, HttpStatusCode status, ServerWebExchange exchange) {
-        ProblemDetail problem = invalid.getBody();
+        ProblemDetail problem = invalid.updateAndGetBody(messages, localeOf(exchange));
         problem.setProperty("errors", invalid.getAllErrors().stream().map(MalformedField::from).toList());
         return handleExceptionInternal(invalid, problem, headers, status, exchange);
     }
@@ -82,8 +92,8 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected Mono<ResponseEntity<Object>> handleServerWebInputException(ServerWebInputException invalid,
             HttpHeaders headers, HttpStatusCode status, ServerWebExchange exchange) {
-        ProblemDetail problem = invalid.getBody();
-        MalformedField.from(invalid).ifPresent(field -> problem.setProperty("errors", List.of(field)));
+        ProblemDetail problem = invalid.updateAndGetBody(messages, localeOf(exchange));
+        malformedFieldOf(invalid, exchange).ifPresent(field -> problem.setProperty("errors", List.of(field)));
         return handleExceptionInternal(invalid, problem, headers, status, exchange);
     }
 
@@ -91,7 +101,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     protected Mono<ResponseEntity<Object>> handleHandlerMethodValidationException(
             HandlerMethodValidationException invalid, HttpHeaders headers, HttpStatusCode status,
             ServerWebExchange exchange) {
-        ProblemDetail problem = invalid.getBody();
+        ProblemDetail problem = invalid.updateAndGetBody(messages, localeOf(exchange));
         problem.setProperty("errors", invalid.getParameterValidationResults().stream()
                 .flatMap(MalformedField::from)
                 .toList());
@@ -107,8 +117,36 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.createResponseEntity(body, headers, status, exchange);
     }
 
-    private static ProblemDetail problem(HttpStatus status, DomainException exception) {
-        return problem(status, exception.code(), exception.getMessage());
+    private ProblemDetail problem(HttpStatus status, DomainException exception, ServerWebExchange exchange) {
+        return problem(status, exception.code(),
+                messages.getMessage(exception.messageKey(), exception.arguments(), localeOf(exchange)));
+    }
+
+    private String message(String key, ServerWebExchange exchange, Object... arguments) {
+        return messages.getMessage(key, arguments, localeOf(exchange));
+    }
+
+    /** Empty when the body is not even valid JSON, because there is no field to blame. */
+    private Optional<MalformedField> malformedFieldOf(ServerWebInputException invalid, ServerWebExchange exchange) {
+        Optional<JsonMappingException> mapping = MalformedField.mappingCauseOf(invalid);
+        if (mapping.isPresent()) {
+            return mapping.map(cause -> new MalformedField(MalformedField.pathOf(cause), messageOf(cause, exchange)));
+        }
+        return Optional.ofNullable(invalid.getMethodParameter())
+                .filter(parameter -> !parameter.hasParameterAnnotation(RequestBody.class))
+                .map(parameter -> new MalformedField(parameter.getParameterName(),
+                        message("error.field.invalid-value", exchange)));
+    }
+
+    private String messageOf(JsonMappingException mapping, ServerWebExchange exchange) {
+        if (mapping instanceof InvalidFormatException invalid && invalid.getTargetType().isEnum()) {
+            return message("error.field.one-of", exchange, Arrays.toString(invalid.getTargetType().getEnumConstants()));
+        }
+        return message("error.field.invalid-value", exchange);
+    }
+
+    private static Locale localeOf(ServerWebExchange exchange) {
+        return exchange.getLocaleContext().getLocale();
     }
 
     private static ProblemDetail problem(HttpStatus status, String code, String detail) {
@@ -130,18 +168,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                     .map(error -> new MalformedField(parameter, error.getDefaultMessage()));
         }
 
-        /** Empty when the body is not even valid JSON, because there is no field to blame. */
-        static Optional<MalformedField> from(ServerWebInputException invalid) {
-            Optional<JsonMappingException> mapping = mappingCauseOf(invalid);
-            if (mapping.isPresent()) {
-                return mapping.map(cause -> new MalformedField(pathOf(cause), messageOf(cause)));
-            }
-            return Optional.ofNullable(invalid.getMethodParameter())
-                    .filter(parameter -> !parameter.hasParameterAnnotation(RequestBody.class))
-                    .map(parameter -> new MalformedField(parameter.getParameterName(), "has an invalid value"));
-        }
-
-        private static Optional<JsonMappingException> mappingCauseOf(Throwable failure) {
+        static Optional<JsonMappingException> mappingCauseOf(Throwable failure) {
             for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
                 if (cause instanceof JsonMappingException mapping && !mapping.getPath().isEmpty()) {
                     return Optional.of(mapping);
@@ -150,7 +177,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             return Optional.empty();
         }
 
-        private static String pathOf(JsonMappingException mapping) {
+        static String pathOf(JsonMappingException mapping) {
             StringBuilder path = new StringBuilder();
             for (JsonMappingException.Reference reference : mapping.getPath()) {
                 if (reference.getFieldName() != null) {
@@ -160,13 +187,6 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 }
             }
             return path.toString();
-        }
-
-        private static String messageOf(JsonMappingException mapping) {
-            if (mapping instanceof InvalidFormatException invalid && invalid.getTargetType().isEnum()) {
-                return "must be one of " + Arrays.toString(invalid.getTargetType().getEnumConstants());
-            }
-            return "has an invalid value";
         }
     }
 }

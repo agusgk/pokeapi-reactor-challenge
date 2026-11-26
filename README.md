@@ -212,6 +212,11 @@ curl -X POST $BASE/pokemon/$POKEMON/evolutions -H 'Content-Type: application/jso
 llevan un `code` estable para que el cliente no dependa del texto. Los que resuelve el framework (ruta inexistente, 405,
 415) no lo llevan: alcanza con el estado.
 
+Los textos (`detail` y los mensajes de `errors`) están en inglés y salen de
+[`messages.properties`](trainer-service/src/main/resources/messages.properties), incluidos los de Bean Validation y los
+que arma Spring. Se resuelven con el `Accept-Language` del request: para traducirlos alcanza con agregar
+`messages_<idioma>.properties`. Sin traducción, la respuesta queda en inglés aunque el servidor corra en otro idioma.
+
 ```json
 {
   "type": "about:blank",
@@ -297,7 +302,8 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | Un endpoint nuevo | Un caso de uso, su bean y un método de controller |
 | Otra base de datos | `infrastructure/persistence` |
 | PokéAPI cambia su formato | `PokeApiMapper` |
-| Un código de error nuevo | Solo quien lo lanza, si es una regla de dominio |
+| Un código de error nuevo | Quien lo lanza y su texto en `messages.properties` |
+| Un texto de error o un idioma nuevo | `messages.properties` o un `messages_<idioma>.properties` |
 
 Lo que evita que esto se degrade con el tiempo:
 
@@ -318,7 +324,7 @@ Ejemplo: agregar "liberar un Pokémon".
 3. **Caso de uso.** `ReleasePokemon` en `application/usecase`, sin Spring, con su test sobre los fakes. Si modifica datos, usá `unitOfWork.execute(...)` y **volvé a leer adentro** todo lo que vas a modificar: el bloque puede repetirse. Acá, primero `trainers.save(trainer)`, que quita de `storage` lo que el entrenador ya no tiene, y después `remove`: la clave foránea exige ese orden.
 4. **Bean.** Declaralo en `UseCaseConfiguration`.
 5. **Endpoint.** Método en `PokemonController`, DTOs en el mismo paquete, y test en `*ApiTest`. Documentá los errores con `@Problem`.
-6. **Errores.** Usá `RuleViolationException` con un código nuevo (422) o extendé `StorageConflictException` (409). El handler no cambia.
+6. **Errores.** Usá `RuleViolationException` con un código nuevo (422) o extendé `StorageConflictException` (409), y agregá su texto en `messages.properties`. El handler no cambia, y `ErrorMessagesTest` falla si falta el texto.
 7. `./mvnw verify`.
 
 ## Tests

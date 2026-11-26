@@ -1,6 +1,9 @@
 spring:
   application:
     name: trainer-service
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
   r2dbc:
     url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trainer}
     username: ${DB_USER:trainer}

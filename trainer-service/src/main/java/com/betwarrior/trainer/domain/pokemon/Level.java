@@ -10,7 +10,7 @@ public record Level(int value) {
     public Level {
         if (value < MIN || value > MAX) {
             throw new RuleViolationException("INVALID_LEVEL",
-                    "Level must be between %d and %d but was %d".formatted(MIN, MAX, value));
+                    "error.level.out-of-range", MIN, MAX, value);
         }
     }
 }

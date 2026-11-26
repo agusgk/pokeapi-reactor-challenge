@@ -14,11 +14,10 @@ public record MoveSet(List<String> names) {
     public MoveSet {
         names = List.copyOf(names);
         if (names.size() < MIN || names.size() > MAX) {
-            throw new RuleViolationException(CODE,
-                    "A pokemon must know between %d and %d moves but has %d".formatted(MIN, MAX, names.size()));
+            throw new RuleViolationException(CODE, "error.moves.count", MIN, MAX, names.size());
         }
         if (new HashSet<>(names).size() < names.size()) {
-            throw new RuleViolationException(CODE, "Moves cannot be repeated: " + names);
+            throw new RuleViolationException(CODE, "error.moves.repeated", names);
         }
     }
 
@@ -26,7 +25,7 @@ public record MoveSet(List<String> names) {
         List<String> unlearnable = names.stream().filter(move -> !species.canLearn(move)).toList();
         if (!unlearnable.isEmpty()) {
             throw new RuleViolationException("MOVE_NOT_LEARNABLE",
-                    "%s cannot learn %s".formatted(species.name(), unlearnable));
+                    "error.moves.not-learnable", species.name(), unlearnable);
         }
     }
 }

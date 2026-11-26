@@ -15,6 +15,6 @@ public interface SpeciesCatalog {
     default Mono<SpeciesInfo> requireSpecies(String nameOrId) {
         return findSpecies(nameOrId)
                 .switchIfEmpty(Mono.error(() -> new RuleViolationException("UNKNOWN_SPECIES",
-                        "Species %s does not exist".formatted(nameOrId))));
+                        "error.species.unknown", nameOrId)));
     }
 }

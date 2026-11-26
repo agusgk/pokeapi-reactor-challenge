@@ -19,7 +19,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @interface Slug {
 
-    String message() default "must contain only letters, digits and hyphens";
+    String message() default "{validation.slug}";
 
     Class<?>[] groups() default {};
 

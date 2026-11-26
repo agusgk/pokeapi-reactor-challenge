@@ -35,7 +35,7 @@ public record SpeciesInfo(
                 .filter(ability -> ability.name().equals(abilityName))
                 .findFirst()
                 .orElseThrow(() -> new RuleViolationException("ABILITY_NOT_ALLOWED",
-                        "%s cannot have the ability %s".formatted(name, abilityName)));
+                        "error.ability.not-allowed", name, abilityName));
     }
 
     public AbilitySlot abilityInSlotOrFirst(int slot) {

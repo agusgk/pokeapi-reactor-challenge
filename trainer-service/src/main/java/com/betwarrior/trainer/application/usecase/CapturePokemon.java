@@ -82,7 +82,7 @@ public class CapturePokemon {
     private Mono<Item> findItem(String name) {
         return itemCatalog.findItem(name)
                 .switchIfEmpty(Mono.error(() -> new RuleViolationException("UNKNOWN_ITEM",
-                        "Item %s does not exist".formatted(name))));
+                        "error.item.unknown", name)));
     }
 
     /** @param heldItem null when the pokemon holds nothing */

@@ -92,6 +92,13 @@ class StorageApiTest extends ApiTestSupport {
     }
 
     @Test
+    void parameterMessagesAreInEnglish() {
+        get("/box?size=0").expectBody()
+                .jsonPath("$.detail").isEqualTo("The request has invalid parameters")
+                .jsonPath("$.errors[0].message").isEqualTo("must be greater than or equal to 1");
+    }
+
+    @Test
     void movesToTheBoxAndBackToAChosenSlot() {
         String pokemon = captured(pikachu());
 

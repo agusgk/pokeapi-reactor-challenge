@@ -35,7 +35,7 @@ record CaptureRequest(
             @NotNull Instant capturedAt,
             @Schema(example = "15") @NotNull Integer level,
             @Schema(example = "viridian-forest") @NotBlank @Size(max = 100)
-            @Pattern(regexp = "\\P{Cntrl}*", message = "must not contain control characters") String location) {
+            @Pattern(regexp = "\\P{Cntrl}*", message = "{validation.no-control-characters}") String location) {
 
         CapturePokemon.Origin toOrigin() {
             return new CapturePokemon.Origin(Slugs.normalize(pokeball), capturedAt, new Level(level), location);

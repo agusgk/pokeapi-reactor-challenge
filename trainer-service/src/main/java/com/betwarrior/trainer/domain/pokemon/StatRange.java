@@ -12,8 +12,7 @@ record StatRange(int min, int max, String code) {
 
     private void check(Stat stat, int value) {
         if (value < min || value > max) {
-            throw new RuleViolationException(code,
-                    "%s must be between %d and %d but was %d".formatted(stat, min, max, value));
+            throw new RuleViolationException(code, "error.stat.out-of-range", stat, min, max, value);
         }
     }
 }
