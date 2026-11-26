@@ -122,6 +122,7 @@ class CaptureApiTest extends ApiTestSupport {
                 Arguments.of(pikachuWithOrigin("level", 101), "INVALID_LEVEL"),
                 Arguments.of(pikachuWithOrigin("capturedAt", Instant.now().plus(1, ChronoUnit.DAYS).toString()),
                         "CAPTURE_IN_THE_FUTURE"),
+                Arguments.of(pikachuWithOrigin("capturedAt", "-9999-01-01T00:00:00Z"), "CAPTURE_BEFORE_THE_FIRST_GAMES"),
                 Arguments.of(specimen("gallade", "steadfast", "FEMALE", "confusion"), "GENDER_NOT_ALLOWED"),
                 Arguments.of(specimen("ditto", "limber", "MALE", "transform"), "GENDER_NOT_ALLOWED"));
     }

@@ -34,6 +34,27 @@ class CaptureMetadataTest {
                 .hasMessageContaining("future");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"1996-02-26T23:59:59Z", "0000-01-01T00:00:00Z", "-9999-01-01T00:00:00Z"})
+    void rejectsACaptureBeforeTheFirstGames(String capturedAt) {
+        assertThatThrownBy(() -> register(Instant.parse(capturedAt)))
+                .isInstanceOfSatisfying(RuleViolationException.class,
+                        violation -> assertThat(violation.code()).isEqualTo("CAPTURE_BEFORE_THE_FIRST_GAMES"));
+    }
+
+    @Test
+    void acceptsACaptureOnTheDayTheFirstGamesWereReleased() {
+        Instant release = Instant.parse("1996-02-27T00:00:00Z");
+
+        assertThat(register(release).capturedAt()).isEqualTo(release);
+    }
+
+    @Test
+    void keepsTheCaptureDateWithTheDatabasePrecision() {
+        assertThat(register(Instant.parse("2024-01-01T10:00:00.123456789Z")).capturedAt())
+                .isEqualTo(Instant.parse("2024-01-01T10:00:00.123456Z"));
+    }
+
     @Test
     void rejectsAnItemThatIsNotAPokeball() {
         assertThatThrownBy(() -> CaptureMetadata.register(ASH, new Item("potion", false), NOW, LEVEL, "x", CLOCK))
@@ -47,6 +68,10 @@ class CaptureMetadataTest {
     void rejectsAMissingLocation(String location) {
         assertThatThrownBy(() -> CaptureMetadata.register(ASH, pokeBall(), NOW, LEVEL, location, CLOCK))
                 .isInstanceOf(RuleViolationException.class);
+    }
+
+    private CaptureMetadata register(Instant capturedAt) {
+        return CaptureMetadata.register(ASH, pokeBall(), capturedAt, LEVEL, "viridian-forest", CLOCK);
     }
 
     private Item pokeBall() {
