@@ -422,7 +422,7 @@ Cada hallazgo real se corrigió con un test que fallaba antes y pasa después:
 
 | Hallazgo | Corrección | Test |
 |----------|------------|------|
-| Con el límite del equipo reducido, una captura entraba al equipo si había un slot bajo libre | El equipo cuenta como lleno al llegar al límite, aunque haya huecos | `TrainerTest.aCaptureGoesToTheBoxEvenWhenALowSlotIsFree`, `aBoxedPokemonCannotEnterAFullTeam` |
+| Si se bajaba el límite del equipo (de 6 a 2) con 5 Pokémon en los slots 2 a 6, una captura ocupaba el slot 1 libre y el equipo quedaba con 6 | El límite cuenta miembros, no números de slot: con tantos miembros como el límite o más, las capturas van al baúl y no entra nadie desde el baúl. Reordenar el equipo sigue permitido | `TrainerTest.aCaptureGoesToTheBoxEvenWhenALowSlotIsFree`, `aBoxedPokemonCannotEnterAFullTeam` |
 | La tabla de ubicaciones conservaba Pokémon que el entrenador ya no tenía | Al guardar, se borran las ubicaciones que el agregado ya no tiene | `PersistenceTest.forgetsThePokemonATrainerNoLongerHas` |
 | Una respuesta incompleta de PokéAPI daba 500, y un nombre corrupto podía llegar a la base | Se trata como catálogo no disponible (503), y el equipo se muestra degradado | `PokeApiSpeciesCatalogTest.reportsIncompleteSpeciesAsUnavailable`, `reportsNamesThatCannotBeStoredAsUnavailable`, `StorageApiTest.theTeamDegradesWhenPokeApiSendsIncompleteData` |
 | La ubicación de captura aceptaba caracteres de control | Se rechazan con 400 | `CaptureApiTest.reportsTheMalformedFields` |
