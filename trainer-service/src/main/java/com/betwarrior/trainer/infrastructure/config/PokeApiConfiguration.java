@@ -2,10 +2,9 @@ package com.betwarrior.trainer.infrastructure.config;
 
 import com.betwarrior.trainer.application.port.out.ItemCatalog;
 import com.betwarrior.trainer.application.port.out.SpeciesCatalog;
-import com.betwarrior.trainer.infrastructure.pokeapi.PokeApiGateway;
-import com.betwarrior.trainer.infrastructure.pokeapi.PokeApiItemCatalog;
-import com.betwarrior.trainer.infrastructure.pokeapi.PokeApiProperties;
-import com.betwarrior.trainer.infrastructure.pokeapi.PokeApiSpeciesCatalog;
+import com.betwarrior.trainer.infrastructure.pokeapi.client.PokeApiGateway;
+import com.betwarrior.trainer.infrastructure.pokeapi.catalog.PokeApiItemCatalog;
+import com.betwarrior.trainer.infrastructure.pokeapi.catalog.PokeApiSpeciesCatalog;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

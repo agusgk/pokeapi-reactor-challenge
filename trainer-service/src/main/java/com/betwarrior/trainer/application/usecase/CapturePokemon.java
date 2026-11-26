@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 public class CapturePokemon {
 

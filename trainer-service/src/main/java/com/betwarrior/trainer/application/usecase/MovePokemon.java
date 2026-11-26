@@ -8,6 +8,8 @@ import com.betwarrior.trainer.domain.trainer.Location;
 import com.betwarrior.trainer.domain.trainer.StoragePolicy;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.Destination;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 public class MovePokemon {
 

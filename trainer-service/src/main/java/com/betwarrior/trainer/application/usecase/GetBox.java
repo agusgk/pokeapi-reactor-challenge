@@ -4,6 +4,7 @@ import com.betwarrior.trainer.application.port.out.PokemonRepository;
 import com.betwarrior.trainer.domain.pokemon.PokemonInstance;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.Page;
 
 public class GetBox {
 

@@ -6,6 +6,7 @@ import com.betwarrior.trainer.domain.pokemon.PokemonId;
 import com.betwarrior.trainer.domain.species.SpeciesFixtures;
 import org.junit.jupiter.api.Test;
 import reactor.test.StepVerifier;
+import com.betwarrior.trainer.application.dto.ActiveTeam;
 
 class GetActiveTeamTest extends UseCaseTestSupport {
 

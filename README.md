@@ -126,7 +126,41 @@ espera a un servicio externo.
 | `application` | Casos de uso y puertos de salida. | `domain`, Reactor |
 | `infrastructure` | Web, persistencia, PokéAPI y configuración de Spring. | todo |
 
-`ArchitectureTest` hace cumplir estas reglas con ArchUnit.
+Dentro de cada capa, las clases se agrupan por tipo. El dominio es la excepción: se agrupa por concepto, porque sus
+reglas internas (como `StatRange`) no son públicas.
+
+```
+com.betwarrior.trainer
+├── domain
+│   ├── pokemon          PokemonInstance y sus value objects
+│   ├── species          SpeciesInfo, cadenas evolutivas
+│   ├── trainer          Trainer, ubicaciones y límites
+│   └── exception        reglas violadas
+├── application
+│   ├── usecase          un caso de uso por clase, con su Command
+│   ├── dto              resultados: StoredPokemon, ActiveTeam, Page, Destination
+│   ├── exception        fallas de infraestructura que los casos de uso conocen
+│   └── port/out         puertos de salida
+└── infrastructure
+    ├── web
+    │   ├── controller   PokemonController, StorageController
+    │   ├── dto          requests y responses
+    │   ├── error        ApiExceptionHandler (RFC 7807)
+    │   ├── openapi      configuración de springdoc y @Problem
+    │   └── validation   @Slug
+    ├── persistence
+    │   ├── entity       filas de las tablas (*Row)
+    │   ├── repository   adaptadores R2DBC de los repositorios
+    │   └── transaction  UnitOfWork con reintentos
+    ├── pokeapi
+    │   ├── catalog      adaptadores de SpeciesCatalog e ItemCatalog
+    │   ├── client       PokeApiGateway: timeout, reintentos, errores
+    │   ├── mapper       de los POJOs de la librería al modelo propio
+    │   └── cache        caché con Caffeine
+    └── config           beans y propiedades
+```
+
+`ArchitectureTest` hace cumplir estas reglas con ArchUnit, incluida la ubicación de controllers, DTOs y filas.
 
 ## Decisiones principales
 
@@ -301,7 +335,7 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | Una regla de captura o evolución | Una clase de `domain` y su test |
 | Un endpoint nuevo | Un caso de uso, su bean y un método de controller |
 | Otra base de datos | `infrastructure/persistence` |
-| PokéAPI cambia su formato | `PokeApiMapper` |
+| PokéAPI cambia su formato | `pokeapi/mapper/PokeApiMapper` |
 | Un código de error nuevo | Quien lo lanza y su texto en `messages.properties` |
 | Un texto de error o un idioma nuevo | `messages.properties` o un `messages_<idioma>.properties` |
 
@@ -320,10 +354,10 @@ Para entender qué hace el sistema, empezá por `application/usecase`: cada clas
 Ejemplo: agregar "liberar un Pokémon".
 
 1. **Regla.** Escribí el test en `TrainerTest` y después `trainer.release(pokemonId)`. Las reglas viven en el dominio, no en el caso de uso.
-2. **Puerto**, solo si hace falta algo nuevo del exterior. Por ejemplo `PokemonRepository.remove(id)`, con su implementación en `R2dbcPokemonRepository` y su test en `PersistenceTest`. Actualizá también el fake de `application/port`.
+2. **Puerto**, solo si hace falta algo nuevo del exterior. Por ejemplo `PokemonRepository.remove(id)`, con su implementación en `persistence/repository/R2dbcPokemonRepository` y su test en `PersistenceTest`. Actualizá también el fake de `application/port`.
 3. **Caso de uso.** `ReleasePokemon` en `application/usecase`, sin Spring, con su test sobre los fakes. Si modifica datos, usá `unitOfWork.execute(...)` y **volvé a leer adentro** todo lo que vas a modificar: el bloque puede repetirse. Acá, primero `trainers.save(trainer)`, que quita de `storage` lo que el entrenador ya no tiene, y después `remove`: la clave foránea exige ese orden.
 4. **Bean.** Declaralo en `UseCaseConfiguration`.
-5. **Endpoint.** Método en `PokemonController`, DTOs en el mismo paquete, y test en `*ApiTest`. Documentá los errores con `@Problem`.
+5. **Endpoint.** Método en `web/controller/PokemonController`, request y response en `web/dto`, y test en `*ApiTest`. Documentá los errores con `@Problem`.
 6. **Errores.** Usá `RuleViolationException` con un código nuevo (422) o extendé `StorageConflictException` (409), y agregá su texto en `messages.properties`. El handler no cambia, y `ErrorMessagesTest` falla si falta el texto.
 7. `./mvnw verify`.
 
@@ -333,9 +367,9 @@ Ejemplo: agregar "liberar un Pokémon".
 |-------|------|-------|
 | Dominio | JUnit puro, con los valores de borde | `domain/**` |
 | Casos de uso | Fakes en memoria y `StepVerifier` | `application/usecase` |
-| PokéAPI | MockWebServer con respuestas reales grabadas, recortadas en los campos que no se usan | `infrastructure/pokeapi` |
+| PokéAPI | MockWebServer con respuestas reales grabadas, recortadas en los campos que no se usan | `infrastructure/pokeapi/**` |
 | Persistencia y concurrencia | Testcontainers | `PersistenceTest` |
-| HTTP de punta a punta | `WebTestClient` + Testcontainers + MockWebServer | `infrastructure/web` |
+| HTTP de punta a punta | `WebTestClient` + Testcontainers + MockWebServer | `infrastructure/web/controller` |
 | Arquitectura | ArchUnit | `ArchitectureTest` |
 
 ## Alternativas evaluadas y evolución futura

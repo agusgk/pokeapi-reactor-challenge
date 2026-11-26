@@ -9,6 +9,8 @@ import com.betwarrior.trainer.domain.trainer.Location;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import com.betwarrior.trainer.application.dto.Destination;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 class MovePokemonTest extends UseCaseTestSupport {
 

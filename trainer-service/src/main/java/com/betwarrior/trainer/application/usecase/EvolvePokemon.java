@@ -12,6 +12,7 @@ import com.betwarrior.trainer.domain.species.SpeciesInfo;
 import com.betwarrior.trainer.domain.trainer.Trainer;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 public class EvolvePokemon {
 

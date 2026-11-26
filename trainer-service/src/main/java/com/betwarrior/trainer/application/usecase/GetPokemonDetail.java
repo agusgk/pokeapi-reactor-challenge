@@ -5,6 +5,7 @@ import com.betwarrior.trainer.application.port.out.TrainerRepository;
 import com.betwarrior.trainer.domain.pokemon.PokemonId;
 import com.betwarrior.trainer.domain.trainer.TrainerId;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 public class GetPokemonDetail {
 

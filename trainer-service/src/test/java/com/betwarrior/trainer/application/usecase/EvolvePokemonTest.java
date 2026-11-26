@@ -2,7 +2,7 @@ package com.betwarrior.trainer.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
+import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import com.betwarrior.trainer.application.port.out.UnitOfWork;
 import com.betwarrior.trainer.domain.exception.DomainException;
 import com.betwarrior.trainer.domain.exception.PokemonNotFoundException;
@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import com.betwarrior.trainer.application.dto.Destination;
+import com.betwarrior.trainer.application.dto.StoredPokemon;
 
 class EvolvePokemonTest extends UseCaseTestSupport {
 

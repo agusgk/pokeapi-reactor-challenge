@@ -1,6 +1,6 @@
 package com.betwarrior.trainer.application.port;
 
-import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
+import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import com.betwarrior.trainer.application.port.out.ItemCatalog;
 import com.betwarrior.trainer.application.port.out.SpeciesCatalog;
 import com.betwarrior.trainer.domain.pokemon.Item;

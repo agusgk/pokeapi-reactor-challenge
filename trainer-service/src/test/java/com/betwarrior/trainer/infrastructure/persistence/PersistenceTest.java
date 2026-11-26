@@ -7,7 +7,7 @@ import static com.betwarrior.trainer.domain.species.SpeciesFixtures.magikarpChai
 import static com.betwarrior.trainer.domain.species.SpeciesFixtures.pikachu;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.betwarrior.trainer.application.port.out.ConcurrentUpdateException;
+import com.betwarrior.trainer.application.exception.ConcurrentUpdateException;
 import com.betwarrior.trainer.application.port.out.PokemonRepository;
 import com.betwarrior.trainer.application.port.out.TrainerRepository;
 import com.betwarrior.trainer.application.port.out.UnitOfWork;

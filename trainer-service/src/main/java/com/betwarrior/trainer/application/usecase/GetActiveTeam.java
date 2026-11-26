@@ -1,6 +1,6 @@
 package com.betwarrior.trainer.application.usecase;
 
-import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
+import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import com.betwarrior.trainer.application.port.out.PokemonRepository;
 import com.betwarrior.trainer.application.port.out.SpeciesCatalog;
 import com.betwarrior.trainer.application.port.out.TrainerRepository;
@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.SortedMap;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import com.betwarrior.trainer.application.dto.ActiveTeam;
 
 public class GetActiveTeam {
 

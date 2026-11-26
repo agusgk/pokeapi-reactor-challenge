@@ -2,7 +2,7 @@ package com.betwarrior.trainer.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.betwarrior.trainer.application.port.out.CatalogUnavailableException;
+import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import com.betwarrior.trainer.domain.exception.DomainException;
 import com.betwarrior.trainer.domain.exception.StorageFullException;
 import com.betwarrior.trainer.domain.trainer.Location;
