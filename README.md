@@ -162,6 +162,33 @@ com.betwarrior.trainer
 
 `ArchitectureTest` hace cumplir estas reglas con ArchUnit, incluida la ubicación de controllers, DTOs y filas.
 
+### Por qué hexagonal
+
+El enunciado pide mantenibilidad y que sea fácil sumar gente. Las reglas del dominio (límites del equipo y del baúl,
+evoluciones, IVs, EVs, habilidades) son la parte que más vale y la que más cambia. Las tecnologías que la rodean
+(WebFlux, Postgres, PokéAPI) pueden cambiar por motivos ajenos al negocio. Hexagonal separa las dos cosas:
+
+- **Las reglas no dependen de la tecnología.** El dominio es Java puro: no conoce Spring, Reactor, la base ni los POJOs
+  de PokéAPI. Se prueba en milisegundos y se lee sin conocer el framework.
+- **Los bordes se pueden cambiar.** Pasar de PokéAPI a otra fuente, o de Postgres a otra base, toca un solo paquete de
+  `infrastructure`.
+- **Los casos de uso se prueban sin infraestructura.** Usan fakes en memoria de los mismos puertos, y los tests de
+  integración prueban los adaptadores reales por separado.
+
+Se aplica con criterio, sin ceremonia: hay puertos solo donde hay un borde real, y los controllers llaman directo al
+caso de uso porque nunca tendría otra implementación. El detalle está en el
+[ADR 0001](docs/adr/0001-arquitectura-hexagonal.md).
+
+### Principios SOLID
+
+| Principio | Dónde se ve |
+|-----------|-------------|
+| **Responsabilidad única** | Un caso de uso por clase (`CapturePokemon`, `MovePokemon`, `EvolvePokemon`…). Cada adaptador hace una sola cosa: `PokeApiGateway` resiliencia, `PokeApiMapper` traducción, `CatalogCache` caché, `ApiExceptionHandler` errores HTTP. |
+| **Abierto/cerrado** | Una regla nueva es un `RuleViolationException` con otro código, o una subclase de `StorageConflictException`, más su texto en `messages.properties`. El handler de errores no se modifica. |
+| **Sustitución de Liskov** | Cada puerto tiene dos implementaciones intercambiables, el adaptador real y el fake de los tests (`FakeCatalog`, `InMemoryTrainerRepository`…), y los casos de uso se comportan igual con cualquiera de las dos. |
+| **Segregación de interfaces** | Puertos chicos y separados: `SpeciesCatalog` e `ItemCatalog` por un lado, `TrainerRepository` y `PokemonRepository` por otro, `UnitOfWork` aparte. Cada caso de uso recibe solo los que usa. |
+| **Inversión de dependencias** | `application` define los puertos y `infrastructure` los implementa: las dependencias apuntan hacia el dominio. Los casos de uso no tienen anotaciones de Spring y se arman por constructor en `UseCaseConfiguration`. |
+
 ## Decisiones principales
 
 | Regla o necesidad | Decisión | Detalle |
