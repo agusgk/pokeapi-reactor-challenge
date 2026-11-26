@@ -54,7 +54,8 @@ Los tests levantan su propio Postgres con Testcontainers (Docker tiene que estar
 
 ## Arquitectura
 
-Hexagonal, con puertos solo en los bordes reales: HTTP, persistencia y PokéAPI.
+Hexagonal, con puertos de salida solo en los bordes reales: persistencia y PokéAPI. Del lado HTTP no hay puertos de
+entrada: los controllers llaman directo al caso de uso.
 
 ```mermaid
 flowchart LR
@@ -124,7 +125,7 @@ espera a un servicio externo.
 |---------|-----------|-------------------|
 | `domain` | Reglas de negocio. Java puro, inmutable salvo `Trainer`. | nada más |
 | `application` | Casos de uso y puertos de salida. | `domain`, Reactor |
-| `infrastructure` | Web, persistencia, PokéAPI y configuración de Spring. | todo |
+| `infrastructure` | Web, persistencia, PokéAPI y configuración de Spring. | todo, salvo que `web` no conoce `persistence` ni `pokeapi`, y solo `pokeapi` y `config` usan la librería |
 
 Dentro de cada capa, las clases se agrupan por tipo. El dominio es la excepción: se agrupa por concepto, porque sus
 reglas internas (como `StatRange`) no son públicas.
@@ -137,8 +138,8 @@ com.betwarrior.trainer
 │   ├── trainer          Trainer, ubicaciones y límites
 │   └── exception        reglas violadas
 ├── application
-│   ├── usecase          un caso de uso por clase, con su Command
-│   ├── dto              resultados: StoredPokemon, ActiveTeam, Page, Destination
+│   ├── usecase          un caso de uso por clase (los que reciben muchos datos, con su Command)
+│   ├── dto              resultados (StoredPokemon, ActiveTeam, Page) y el destino de un movimiento
 │   ├── exception        fallas de infraestructura que los casos de uso conocen
 │   └── port/out         puertos de salida
 └── infrastructure
@@ -157,7 +158,7 @@ com.betwarrior.trainer
     │   ├── client       PokeApiGateway: timeout, reintentos, errores
     │   ├── mapper       de los POJOs de la librería al modelo propio
     │   └── cache        caché con Caffeine
-    └── config           beans y propiedades
+    └── config           beans y propiedades (las de concurrencia están junto a UnitOfWork)
 ```
 
 `ArchitectureTest` hace cumplir estas reglas con ArchUnit, incluida la ubicación de controllers, DTOs y filas.
@@ -170,8 +171,8 @@ evoluciones, IVs, EVs, habilidades) son la parte que más vale y la que más cam
 
 - **Las reglas no dependen de la tecnología.** El dominio es Java puro: no conoce Spring, Reactor, la base ni los POJOs
   de PokéAPI. Se prueba en milisegundos y se lee sin conocer el framework.
-- **Los bordes se pueden cambiar.** Pasar de PokéAPI a otra fuente, o de Postgres a otra base, toca un solo paquete de
-  `infrastructure`.
+- **Los bordes se pueden cambiar.** Pasar de PokéAPI a otra fuente, o de Postgres a otra base, toca un solo adaptador de
+  `infrastructure`, más su configuración (y, para la base, las migraciones). El dominio y los casos de uso no cambian.
 - **Los casos de uso se prueban sin infraestructura.** Usan fakes en memoria de los mismos puertos, y los tests de
   integración prueban los adaptadores reales por separado.
 
@@ -185,7 +186,7 @@ caso de uso porque nunca tendría otra implementación. El detalle está en el
 |-----------|-------------|
 | **Responsabilidad única** | Un caso de uso por clase (`CapturePokemon`, `MovePokemon`, `EvolvePokemon`…). Cada adaptador hace una sola cosa: `PokeApiGateway` resiliencia, `PokeApiMapper` traducción, `CatalogCache` caché, `ApiExceptionHandler` errores HTTP. |
 | **Abierto/cerrado** | Una regla nueva es un `RuleViolationException` con otro código, o una subclase de `StorageConflictException`, más su texto en `messages.properties`. El handler de errores no se modifica. |
-| **Sustitución de Liskov** | Cada puerto tiene dos implementaciones intercambiables, el adaptador real y el fake de los tests (`FakeCatalog`, `InMemoryTrainerRepository`…), y los casos de uso se comportan igual con cualquiera de las dos. |
+| **Sustitución de Liskov** | Cada puerto tiene el adaptador real y un fake de los tests (`FakeCatalog`, `InMemoryTrainerRepository`…) que cumplen el mismo contrato, así que los casos de uso no saben cuál reciben. |
 | **Segregación de interfaces** | Puertos chicos y separados: `SpeciesCatalog` e `ItemCatalog` por un lado, `TrainerRepository` y `PokemonRepository` por otro, `UnitOfWork` aparte. Cada caso de uso recibe solo los que usa. |
 | **Inversión de dependencias** | `application` define los puertos y `infrastructure` los implementa: las dependencias apuntan hacia el dominio. Los casos de uso no tienen anotaciones de Spring y se arman por constructor en `UseCaseConfiguration`. |
 
@@ -193,7 +194,7 @@ caso de uso porque nunca tendría otra implementación. El detalle está en el
 
 | Regla o necesidad | Decisión | Detalle |
 |-------------------|----------|---------|
-| Cada ejemplar es único y sus valores tienen rangos | Value objects que no se pueden construir inválidos. La regla se escribe una sola vez | `domain/pokemon` |
+| Cada ejemplar es único y sus valores tienen rangos | Los valores con rango (IVs, EVs, nivel, movimientos) son value objects que no se pueden construir inválidos. Las reglas que dependen del catálogo o del reloj se validan en las fábricas (`CaptureMetadata.register`, `PokemonInstance.capture`). Cada regla se escribe una sola vez | `domain/pokemon` |
 | Límites de equipo y baúl, slots explícitos | El agregado `Trainer` decide dónde vive cada ejemplar | [ADR 0001](docs/adr/0001-arquitectura-hexagonal.md) |
 | Dos capturas simultáneas no pueden romper esos límites | Versión optimista, slot único en la base y reintento acotado | [ADR 0005](docs/adr/0005-concurrencia.md) |
 | Habilidad, movimientos y género dependen de la especie | El dominio valida contra un modelo propio, sin conocer los POJOs de PokéAPI | [ADR 0001](docs/adr/0001-arquitectura-hexagonal.md) |
@@ -210,8 +211,8 @@ Base: `/api/v1/trainers/{trainerId}`, con `trainerId` UUID. Hay una colección l
 | Método | Ruta | Descripción | Respuestas |
 |--------|------|-------------|------------|
 | POST | `/pokemon` | Captura un ejemplar y lo ubica | 201, 400, 409, 422, 503 |
-| GET | `/pokemon/{pokemonId}` | Detalle completo | 200, 404 |
-| GET | `/team` | Equipo combinado con los datos de cada especie | 200 |
+| GET | `/pokemon/{pokemonId}` | Detalle completo | 200, 400, 404 |
+| GET | `/team` | Equipo combinado con los datos de cada especie | 200, 400 |
 | GET | `/box?page=0&size=20` | Baúl paginado | 200, 400 |
 | PUT | `/pokemon/{pokemonId}/location` | Mueve entre equipo y baúl | 200, 400, 404, 409, 422 |
 | POST | `/pokemon/{pokemonId}/evolutions` | Evoluciona un miembro del equipo | 200, 400, 404, 409, 422, 503 |
@@ -271,12 +272,14 @@ curl -X POST $BASE/pokemon/$POKEMON/evolutions -H 'Content-Type: application/jso
 
 **Errores.** Siempre [RFC 7807](https://www.rfc-editor.org/rfc/rfc7807) (`application/problem+json`). Los de la tabla
 llevan un `code` estable para que el cliente no dependa del texto. Los que resuelve el framework (ruta inexistente, 405,
-415) no lo llevan: alcanza con el estado.
+413, 415) no lo llevan: alcanza con el estado.
 
 Los textos (`detail` y los mensajes de `errors`) están en inglés y salen de
 [`messages.properties`](trainer-service/src/main/resources/messages.properties), incluidos los de Bean Validation y los
-que arma Spring. Se resuelven con el `Accept-Language` del request: para traducirlos alcanza con agregar
-`messages_<idioma>.properties`. Sin traducción, la respuesta queda en inglés aunque el servidor corra en otro idioma.
+que arma Spring. `detail` se resuelve con el `Accept-Language` del request, así que para traducirlo alcanza con agregar
+`messages_<idioma>.properties`. Los mensajes de Bean Validation dentro de `errors` usan, en cambio, el idioma por defecto
+del servidor: WebFlux no expone el idioma del request al validar. Con un solo idioma no hay diferencia; con más, habría
+que resolverlos en el handler. Sin traducción, la respuesta queda en inglés aunque el servidor corra en otro idioma.
 
 El mismo archivo guarda los textos de las excepciones internas (`InvariantViolationException`: datos corruptos o bugs,
 que nunca llegan al cliente) y de los logs. Esos se leen siempre en inglés con `ErrorMessages`, que usa
@@ -299,8 +302,9 @@ que nunca llegan al cliente) y de los logs. Esos se leen siempre en inglés con 
 | 400 | Payload o parámetros mal formados. Incluye `errors` con el campo y el problema (en un enum, los valores válidos), salvo que el JSON ni siquiera se pueda leer | `MALFORMED_REQUEST` |
 | 404 | El entrenador no tiene ese Pokémon | `POKEMON_NOT_FOUND` |
 | 409 | Estado actual incompatible | `STORAGE_FULL`, `TEAM_FULL`, `BOX_FULL`, `SLOT_OCCUPIED`, `CONCURRENT_UPDATE` |
-| 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `CAPTURE_BEFORE_THE_FIRST_GAMES`, `MISSING_ORIGIN_LOCATION`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
+| 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `CAPTURE_BEFORE_THE_FIRST_GAMES`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
 | 503 | PokéAPI no responde. Incluye `Retry-After` | `CATALOG_UNAVAILABLE` |
+| 500 | Error inesperado. El detalle queda en el log, nunca en la respuesta | `UNEXPECTED_ERROR` |
 
 ## Configuración
 
@@ -308,7 +312,7 @@ Cualquier propiedad puede definirse como variable de entorno (`trainer.team.max-
 
 | Propiedad | Default | Descripción |
 |-----------|---------|-------------|
-| `trainer.team.max-size` | `6` | Slots del equipo activo |
+| `trainer.team.max-size` | `6` | Máximo de miembros del equipo activo. Los slots válidos van de 1 a este valor |
 | `trainer.box.max-size` | `30` | Capacidad del baúl. 30 es lo que entra en una caja de PC de los juegos |
 | `trainer.concurrency.max-retries` | `5` | Reintentos ante colisión de escrituras |
 | `trainer.concurrency.backoff` / `max-backoff` | `20ms` / `500ms` | Espera inicial y máxima entre reintentos |
@@ -343,9 +347,9 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 |------|----------|
 | **IVs** ("6 estadísticas arrancando desde el valor 1 + genética de 0 a 31") | Las stats base son de la especie y vienen de PokéAPI. Los IVs (0–31) son el componente genético de cada ejemplar. El "desde 1" describe las stats base: no las elige el cliente ni se guardan, así que se confía en PokéAPI y no se validan. Las stats finales se calculan en la vista del equipo, la única que combina el ejemplar con su especie. |
 | **Límites** | Equipo 6, como en los juegos. Baúl 30, el tamaño de una caja. Ambos configurables. Si se reduce un límite, nadie pierde Pokémon: solo se bloquean nuevos ingresos. |
-| **Equipo y baúl llenos** | No se puede mover entre ambos: hay que tener un lugar libre. El enunciado pide trasladar, no intercambiar. Un intercambio atómico sería la primera operación a agregar; requiere hacer diferible la constraint del slot. |
+| **Equipo y baúl llenos** | No se puede mover entre ambos: el destino tiene que tener menos ejemplares que su límite. El enunciado pide trasladar, no intercambiar. Un intercambio atómico sería la primera operación a agregar; requiere hacer diferible la constraint del slot. |
 | **Historial** | Es la metadata de captura (OT, Pokéball, fecha, nivel y ubicación), que la evolución no toca. Las especies anteriores no se guardan. Si hicieran falta, sería una tabla de evoluciones propia: no cambia el ejemplar. |
-| **Fecha de captura** | La informa el cliente, porque permite cargar capturas pasadas. Se rechaza el futuro y lo anterior al 27/02/1996, el lanzamiento de los primeros juegos. Se guarda con precisión de microsegundos, la de PostgreSQL. A diferencia del OT, no da derechos sobre el ejemplar. |
+| **Fecha de captura** | La informa el cliente, porque permite cargar capturas pasadas. Se rechaza el futuro y lo anterior al 27/02/1996, el lanzamiento de los primeros juegos. Se guarda con precisión de microsegundos, la de PostgreSQL. A diferencia del OT, la informa el cliente; no hace falta protegerla porque no da derechos sobre el ejemplar. |
 | **Set de movimientos** | De 1 a 4, sin repetir. El enunciado solo fija el máximo: el mínimo es como en los juegos. Se valida que la especie pueda aprenderlos por algún método, sin mirar el nivel. |
 | **Objeto equipado** | Cualquier ítem que exista en PokéAPI. No se valida si tiene sentido equiparlo. |
 | **Entrenador** | Se crea implícitamente en su primera captura. Sin autenticación, `trainerId` viene en el path. Un entrenador desconocido tiene equipo y baúl vacíos (200). |
@@ -357,6 +361,7 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | **Especies con varias formas** | Se usa la variedad por defecto (`wormadam` → `wormadam-plant`). Las formas regionales no se modelan. |
 | **Especie o ítem inexistente** | 422: el formato es correcto, el contenido no. |
 | **Género al evolucionar** | Se preserva. Si la especie destino no lo admite (Kirlia hembra → Gallade), es 422: es una invariante del ejemplar, no un requisito situacional. Por eso Nincada → Shedinja no es posible. |
+| **Condiciones de evolución** | No se validan nivel, ítem ni otro disparador: alcanza con que el destino sea el paso siguiente en la cadena. El enunciado pide validar la cadena, y las condiciones de PokéAPI son muy variadas (hora del día, amistad, intercambio). |
 | **Movimientos al evolucionar** | Se conservan aunque la nueva especie no pueda aprenderlos, como en los juegos. |
 
 ## Mantenibilidad
@@ -366,8 +371,8 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | Otro límite de equipo o baúl | Configuración |
 | Una regla de captura o evolución | Una clase de `domain` y su test |
 | Un endpoint nuevo | Un caso de uso, su bean y un método de controller |
-| Otra base de datos | `infrastructure/persistence` |
-| PokéAPI cambia su formato | `pokeapi/mapper/PokeApiMapper` |
+| Otra base de datos | `infrastructure/persistence`, su configuración y las migraciones |
+| PokéAPI cambia su formato | Los POJOs de `pokeapi-client` y `pokeapi/mapper/PokeApiMapper` |
 | Un código de error nuevo | Quien lo lanza y su texto en `messages.properties` |
 | Un texto de error o un idioma nuevo | `messages.properties` o un `messages_<idioma>.properties` |
 
@@ -427,15 +432,15 @@ Cada hallazgo real se corrigió con un test que fallaba antes y pasa después:
 | Una respuesta incompleta de PokéAPI daba 500, y un nombre corrupto podía llegar a la base | Se trata como catálogo no disponible (503), y el equipo se muestra degradado | `PokeApiSpeciesCatalogTest.reportsIncompleteSpeciesAsUnavailable`, `reportsNamesThatCannotBeStoredAsUnavailable`, `StorageApiTest.theTeamDegradesWhenPokeApiSendsIncompleteData` |
 | La ubicación de captura aceptaba caracteres de control | Se rechazan con 400 | `CaptureApiTest.reportsTheMalformedFields` |
 | Se aceptaban capturas fechadas antes de que existiera Pokémon | 422 si la fecha es anterior al 27/02/1996 | `CaptureMetadataTest.rejectsACaptureBeforeTheFirstGames` |
-| Algunos 400 no decían qué campo estaba mal | Todos nombran el campo, y los enums listan los valores válidos | `CaptureApiTest.namesTheAcceptedValuesOfAnInvalidEnum`, `anUnreadableBodyBlamesNoField` |
+| Algunos 400 no decían qué campo estaba mal | Todo 400 con un campo identificable lo nombra, y los enums listan los valores válidos. Un JSON ilegible no lleva `errors` | `CaptureApiTest.namesTheAcceptedValuesOfAnInvalidEnum`, `anUnreadableBodyBlamesNoField` |
 | Nada impedía consultar PokéAPI dentro de una transacción, ni probaba la carrera entre mover y evolucionar | Los fakes fallan si el catálogo se consulta con una transacción abierta, y la evolución se revalida dentro de ella | `EvolvePokemonTest.rejectsAPokemonMovedToTheBoxWhileTheCatalogAnswered` |
-| Las caídas simuladas de PokéAPI de un test podían afectar al siguiente | Cada test simula la caída solo en la ruta que usa | `isUnavailableWhenPokeApiDoesNotRespond` en `CaptureApiTest` y `EvolutionApiTest` |
+| Las caídas simuladas de PokéAPI de un test podían afectar al siguiente | Los tests de captura y evolución simulan la caída solo en la ruta que usan, y cada test reinicia la simulación antes de empezar | `isUnavailableWhenPokeApiDoesNotRespond` en `CaptureApiTest` y `EvolutionApiTest` |
 
 Lo que se sospechó y resultó no ser un problema también queda registrado:
 
 - **Pokémon de otro entrenador:** responde 404, sin revelar que el Pokémon existe (`GetPokemonDetailTest.doesNotRevealPokemonOfOtherTrainers`).
-- **Agotamiento del pool de conexiones:** con 12.000 requests cancelados a mitad de la transacción, el pool no perdió ninguna conexión.
-- **Ítem sin categoría:** ya respondía 503, no 500.
+- **Agotamiento del pool de conexiones:** con 12.000 requests cancelados a mitad de la transacción, el pool no perdió ninguna conexión (verificado a mano, sin test automatizado).
+- **Ítem sin categoría:** ya respondía 503, no 500 (verificado a mano).
 
 Queda fuera de alcance la suplantación de entrenadores. No hay autenticación: el `trainerId` viaja en el path y quien lo
 conoce puede operar con él. En producción iría detrás de un proveedor de identidad, y el id saldría del token.

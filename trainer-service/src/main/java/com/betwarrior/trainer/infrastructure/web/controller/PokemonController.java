@@ -45,7 +45,7 @@ public class PokemonController {
         this.evolvePokemon = evolvePokemon;
     }
 
-    @Operation(summary = "Captures a pokemon into the first free team slot, or into the box")
+    @Operation(summary = "Captures a pokemon into the team if it has room, otherwise into the box")
     @ApiResponse(responseCode = "201", description = "Captured")
     @Problem(status = HttpStatus.BAD_REQUEST, when = "The request is malformed")
     @Problem(status = HttpStatus.UNPROCESSABLE_ENTITY, when = "A domain rule is broken")
