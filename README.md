@@ -404,6 +404,42 @@ Ejemplo: agregar "liberar un Pokémon".
 | HTTP de punta a punta | `WebTestClient` + Testcontainers + MockWebServer | `infrastructure/web/controller` |
 | Arquitectura | ArchUnit | `ArchitectureTest` |
 
+### Revisión adversarial
+
+Con el servicio terminado, se lo atacó a propósito para buscar lo que los tests no cubrían:
+
+- **Entradas maliciosas o absurdas:** JSON roto, tipos equivocados, enums inexistentes, caracteres de control, fechas
+  imposibles.
+- **Respuestas falsas o corruptas de PokéAPI:** campos faltantes, nombres vacíos, gigantes o con caracteres de control.
+- **Secuencias que rompen invariantes:** cambiar los límites con datos ya guardados, mover y evolucionar a la vez.
+- **Acceso a Pokémon de otro entrenador.**
+- **Agotamiento de recursos:** miles de requests cancelados a mitad de la transacción.
+
+En paralelo se revisó el código contra el enunciado, punto por punto. De ahí salió la sección
+[Interpretaciones del enunciado](#interpretaciones-del-enunciado).
+
+Cada hallazgo real se corrigió con un test que fallaba antes y pasa después:
+
+| Hallazgo | Corrección | Test |
+|----------|------------|------|
+| Con el límite del equipo reducido, una captura entraba al equipo si había un slot bajo libre | El equipo cuenta como lleno al llegar al límite, aunque haya huecos | `TrainerTest.aCaptureGoesToTheBoxEvenWhenALowSlotIsFree`, `aBoxedPokemonCannotEnterAFullTeam` |
+| La tabla de ubicaciones conservaba Pokémon que el entrenador ya no tenía | Al guardar, se borran las ubicaciones que el agregado ya no tiene | `PersistenceTest.forgetsThePokemonATrainerNoLongerHas` |
+| Una respuesta incompleta de PokéAPI daba 500, y un nombre corrupto podía llegar a la base | Se trata como catálogo no disponible (503), y el equipo se muestra degradado | `PokeApiSpeciesCatalogTest.reportsIncompleteSpeciesAsUnavailable`, `reportsNamesThatCannotBeStoredAsUnavailable`, `StorageApiTest.theTeamDegradesWhenPokeApiSendsIncompleteData` |
+| La ubicación de captura aceptaba caracteres de control | Se rechazan con 400 | `CaptureApiTest.reportsTheMalformedFields` |
+| Se aceptaban capturas fechadas antes de que existiera Pokémon | 422 si la fecha es anterior al 27/02/1996 | `CaptureMetadataTest.rejectsACaptureBeforeTheFirstGames` |
+| Algunos 400 no decían qué campo estaba mal | Todos nombran el campo, y los enums listan los valores válidos | `CaptureApiTest.namesTheAcceptedValuesOfAnInvalidEnum`, `anUnreadableBodyBlamesNoField` |
+| Nada impedía consultar PokéAPI dentro de una transacción, ni probaba la carrera entre mover y evolucionar | Los fakes fallan si el catálogo se consulta con una transacción abierta, y la evolución se revalida dentro de ella | `EvolvePokemonTest.rejectsAPokemonMovedToTheBoxWhileTheCatalogAnswered` |
+| Las caídas simuladas de PokéAPI de un test podían afectar al siguiente | Cada test simula la caída solo en la ruta que usa | `isUnavailableWhenPokeApiDoesNotRespond` en `CaptureApiTest` y `EvolutionApiTest` |
+
+Lo que se sospechó y resultó no ser un problema también queda registrado:
+
+- **Pokémon de otro entrenador:** responde 404, sin revelar que el Pokémon existe (`GetPokemonDetailTest.doesNotRevealPokemonOfOtherTrainers`).
+- **Agotamiento del pool de conexiones:** con 12.000 requests cancelados a mitad de la transacción, el pool no perdió ninguna conexión.
+- **Ítem sin categoría:** ya respondía 503, no 500.
+
+Queda fuera de alcance la suplantación de entrenadores. No hay autenticación: el `trainerId` viaja en el path y quien lo
+conoce puede operar con él. En producción iría detrás de un proveedor de identidad, y el id saldría del token.
+
 ## Alternativas evaluadas y evolución futura
 
 | Alternativa | Por qué no ahora |
