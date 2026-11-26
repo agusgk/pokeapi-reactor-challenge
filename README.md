@@ -328,16 +328,21 @@ Cualquier propiedad puede definirse como variable de entorno (`trainer.team.max-
 
 Cada corrección tiene un test que fallaba antes y pasa después.
 
-| Bug | Corrección | Test |
-|-----|------------|------|
-| Los listados de distintos recursos compartían la entrada de caché: pedir `Ability` y después `Berry` devolvía abilities | La key incluye el tipo de recurso | `ReactiveCachingPokeApiClientListCacheTest` |
-| `Region` apuntaba a `pokemon-region` (400) | Apunta a `region` | `PokeApiReactorEndpointConfigurationTest` |
-| `CacheMono` está deprecado y además cacheaba **errores**: una falla transitoria se repetía hasta expirar | Se reemplazó por operadores de Reactor. Se quitó la dependencia `reactor-extra` | `ReactiveCacheManagerCacheFacadeTest` |
-| `Item.category` era una lista y PokéAPI devuelve un objeto: ningún ítem se podía leer | Es un único recurso | `RealPayloadDeserializationTest` |
-| `EvolutionChain` y otros cinco recursos tenían endpoint pero no implementaban `PokeApiResource`: no se podían pedir | Lo implementan, y el registro ahora lo exige en compilación | `RealPayloadDeserializationTest` |
-| El buffer por defecto (565 KB) no alcanzaba para `/pokemon/mew` (743 KB) | Pasa a 2 MB | `PokeApiReactorBaseConfigurationTest` |
-| `@Valid` en un `@Bean` no validaba: sin `base-uri` había un `NullPointerException` | `@Validated` en la clase de propiedades | `PokeApiReactorBaseConfigurationTest` |
-| El README documentaba `max-buffer-size`, que no existe | Es `max-bytes-to-buffer` | — |
+- **Los listados de distintos recursos compartían la entrada de caché: pedir `Ability` y después `Berry` devolvía abilities.** La key incluye el tipo de recurso.\
+  Test: `ReactiveCachingPokeApiClientListCacheTest`.
+- **`Region` apuntaba a `pokemon-region` (400).** Apunta a `region`.\
+  Test: `PokeApiReactorEndpointConfigurationTest`.
+- **`CacheMono` está deprecado y además cacheaba errores: una falla transitoria se repetía hasta expirar.** Se reemplazó por operadores de Reactor. Se quitó la dependencia `reactor-extra`.\
+  Test: `ReactiveCacheManagerCacheFacadeTest`.
+- **`Item.category` era una lista y PokéAPI devuelve un objeto: ningún ítem se podía leer.** Es un único recurso.\
+  Test: `RealPayloadDeserializationTest`.
+- **`EvolutionChain` y otros cinco recursos tenían endpoint pero no implementaban `PokeApiResource`: no se podían pedir.** Lo implementan, y el registro ahora lo exige en compilación.\
+  Test: `RealPayloadDeserializationTest`.
+- **El buffer por defecto (565 KB) no alcanzaba para `/pokemon/mew` (743 KB).** Pasa a 2 MB.\
+  Test: `PokeApiReactorBaseConfigurationTest`.
+- **`@Valid` en un `@Bean` no validaba: sin `base-uri` había un `NullPointerException`.** `@Validated` en la clase de propiedades.\
+  Test: `PokeApiReactorBaseConfigurationTest`.
+- **El README documentaba `max-buffer-size`, que no existe.** Es `max-bytes-to-buffer`.
 
 También se migraron `javax.validation` → `jakarta.validation` y `PropertyNamingStrategy` → `PropertyNamingStrategies`.
 
@@ -425,16 +430,22 @@ En paralelo se revisó el código contra el enunciado, punto por punto. De ahí 
 
 Cada hallazgo real se corrigió con un test que fallaba antes y pasa después:
 
-| Hallazgo | Corrección | Test |
-|----------|------------|------|
-| Si se bajaba el límite del equipo (de 6 a 2) con 5 Pokémon en los slots 2 a 6, una captura ocupaba el slot 1 libre y el equipo quedaba con 6 | El límite cuenta miembros, no números de slot: con tantos miembros como el límite o más, las capturas van al baúl y no entra nadie desde el baúl. Reordenar el equipo sigue permitido | `TrainerTest.aCaptureGoesToTheBoxEvenWhenALowSlotIsFree`, `aBoxedPokemonCannotEnterAFullTeam` |
-| La tabla de ubicaciones conservaba Pokémon que el entrenador ya no tenía | Al guardar, se borran las ubicaciones que el agregado ya no tiene | `PersistenceTest.forgetsThePokemonATrainerNoLongerHas` |
-| Una respuesta incompleta de PokéAPI daba 500, y un nombre corrupto podía llegar a la base | Se trata como catálogo no disponible (503), y el equipo se muestra degradado | `PokeApiSpeciesCatalogTest.reportsIncompleteSpeciesAsUnavailable`, `reportsNamesThatCannotBeStoredAsUnavailable`, `StorageApiTest.theTeamDegradesWhenPokeApiSendsIncompleteData` |
-| La ubicación de captura aceptaba caracteres de control | Se rechazan con 400 | `CaptureApiTest.reportsTheMalformedFields` |
-| Se aceptaban capturas fechadas antes de que existiera Pokémon | 422 si la fecha es anterior al 27/02/1996 | `CaptureMetadataTest.rejectsACaptureBeforeTheFirstGames` |
-| Algunos 400 no decían qué campo estaba mal | Todo 400 con un campo identificable lo nombra, y los enums listan los valores válidos. Un JSON ilegible no lleva `errors` | `CaptureApiTest.namesTheAcceptedValuesOfAnInvalidEnum`, `anUnreadableBodyBlamesNoField` |
-| Nada impedía consultar PokéAPI dentro de una transacción, ni probaba la carrera entre mover y evolucionar | Los fakes fallan si el catálogo se consulta con una transacción abierta, y la evolución se revalida dentro de ella | `EvolvePokemonTest.rejectsAPokemonMovedToTheBoxWhileTheCatalogAnswered` |
-| Las caídas simuladas de PokéAPI de un test podían afectar al siguiente | Los tests de captura y evolución simulan la caída solo en la ruta que usan, y cada test reinicia la simulación antes de empezar | `isUnavailableWhenPokeApiDoesNotRespond` en `CaptureApiTest` y `EvolutionApiTest` |
+- **Si se bajaba el límite del equipo (de 6 a 2) con 5 Pokémon en los slots 2 a 6, una captura ocupaba el slot 1 libre y el equipo quedaba con 6.** El límite cuenta miembros, no números de slot: con tantos miembros como el límite o más, las capturas van al baúl y no entra nadie desde el baúl. Reordenar el equipo sigue permitido.\
+  Tests: `TrainerTest.aCaptureGoesToTheBoxEvenWhenALowSlotIsFree`, `aBoxedPokemonCannotEnterAFullTeam`.
+- **La tabla de ubicaciones conservaba Pokémon que el entrenador ya no tenía.** Al guardar, se borran las ubicaciones que el agregado ya no tiene.\
+  Test: `PersistenceTest.forgetsThePokemonATrainerNoLongerHas`.
+- **Una respuesta incompleta de PokéAPI daba 500, y un nombre corrupto podía llegar a la base.** Se trata como catálogo no disponible (503), y el equipo se muestra degradado.\
+  Tests: `PokeApiSpeciesCatalogTest.reportsIncompleteSpeciesAsUnavailable`, `reportsNamesThatCannotBeStoredAsUnavailable`, `StorageApiTest.theTeamDegradesWhenPokeApiSendsIncompleteData`.
+- **La ubicación de captura aceptaba caracteres de control.** Se rechazan con 400.\
+  Test: `CaptureApiTest.reportsTheMalformedFields`.
+- **Se aceptaban capturas fechadas antes de que existiera Pokémon.** 422 si la fecha es anterior al 27/02/1996.\
+  Test: `CaptureMetadataTest.rejectsACaptureBeforeTheFirstGames`.
+- **Algunos 400 no decían qué campo estaba mal.** Todo 400 con un campo identificable lo nombra, y los enums listan los valores válidos. Un JSON ilegible no lleva `errors`.\
+  Tests: `CaptureApiTest.namesTheAcceptedValuesOfAnInvalidEnum`, `anUnreadableBodyBlamesNoField`.
+- **Nada impedía consultar PokéAPI dentro de una transacción, ni probaba la carrera entre mover y evolucionar.** Los fakes fallan si el catálogo se consulta con una transacción abierta, y la evolución se revalida dentro de ella.\
+  Test: `EvolvePokemonTest.rejectsAPokemonMovedToTheBoxWhileTheCatalogAnswered`.
+- **Las caídas simuladas de PokéAPI de un test podían afectar al siguiente.** Los tests de captura y evolución simulan la caída solo en la ruta que usan, y cada test reinicia la simulación antes de empezar.\
+  Tests: `isUnavailableWhenPokeApiDoesNotRespond` en `CaptureApiTest` y `EvolutionApiTest`.
 
 Lo que se sospechó y resultó no ser un problema también queda registrado:
 
