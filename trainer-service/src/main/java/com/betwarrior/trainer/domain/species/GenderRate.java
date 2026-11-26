@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.domain.species;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import com.betwarrior.trainer.domain.pokemon.Gender;
 
 /** Chance of being female in eighths, or -1 for genderless species. */
@@ -11,7 +12,7 @@ public record GenderRate(int eighthsFemale) {
 
     public GenderRate {
         if (eighthsFemale < GENDERLESS || eighthsFemale > ALWAYS_FEMALE) {
-            throw new IllegalArgumentException("Unknown gender rate: " + eighthsFemale);
+            throw new InvariantViolationException("error.invariant.gender-rate", eighthsFemale);
         }
     }
 

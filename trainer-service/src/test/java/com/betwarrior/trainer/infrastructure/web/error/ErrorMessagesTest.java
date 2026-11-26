@@ -7,9 +7,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -17,11 +17,9 @@ import org.junit.jupiter.api.Test;
 
 class ErrorMessagesTest {
 
-    private static final Pattern MESSAGE_KEY = Pattern.compile("[\"{]((?:error|validation)\\.[a-z0-9.-]+)[\"}]");
+    private static final Pattern MESSAGE_KEY = Pattern.compile("[\"{]((?:error|validation|log)\\.[a-z0-9.-]+)[\"}]");
     private static final Pattern SENTENCE = Pattern.compile("\"\\p{Alpha}[^\"\\n]* [^\"\\n]*\"");
-    private static final List<Path> EXCEPTIONS_SHOWN_TO_CLIENTS = List.of(
-            Path.of("src/main/java/com/betwarrior/trainer/domain/exception"),
-            Path.of("src/main/java/com/betwarrior/trainer/application/exception"));
+    private static final Pattern THROWS_OR_LOGS = Pattern.compile(".*(throw new|Exception\\(|super\\(|LOG\\.).*");
 
     @Test
     void everyMessageUsedInTheCodeExists() {
@@ -31,17 +29,17 @@ class ErrorMessagesTest {
     @Test
     void theBundleHasNoMessagesThatAreNeverUsed() {
         Set<String> errorMessages = bundle().stringPropertyNames().stream()
-                .filter(key -> key.startsWith("error.") || key.startsWith("validation."))
+                .filter(key -> key.startsWith("error.") || key.startsWith("validation.") || key.startsWith("log."))
                 .collect(Collectors.toSet());
 
         assertThat(keysUsedInTheCode()).containsAll(errorMessages);
     }
 
     @Test
-    void exceptionsShownToClientsCarryKeysInsteadOfText() {
-        Set<String> sentences = EXCEPTIONS_SHOWN_TO_CLIENTS.stream()
-                .flatMap(ErrorMessagesTest::javaFilesIn)
-                .flatMap(source -> matches(SENTENCE, source, 0))
+    void exceptionsAndLogsCarryKeysInsteadOfText() {
+        Set<String> sentences = javaFilesIn(Path.of("src/main/java"))
+                .flatMap(source -> matches(THROWS_OR_LOGS, source, 0))
+                .flatMap(line -> SENTENCE.matcher(line).results().map(MatchResult::group))
                 .collect(Collectors.toSet());
 
         assertThat(sentences).isEmpty();

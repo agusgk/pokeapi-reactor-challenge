@@ -251,6 +251,11 @@ Los textos (`detail` y los mensajes de `errors`) están en inglés y salen de
 que arma Spring. Se resuelven con el `Accept-Language` del request: para traducirlos alcanza con agregar
 `messages_<idioma>.properties`. Sin traducción, la respuesta queda en inglés aunque el servidor corra en otro idioma.
 
+El mismo archivo guarda los textos de las excepciones internas (`InvariantViolationException`: datos corruptos o bugs,
+que nunca llegan al cliente) y de los logs. Esos se leen siempre en inglés con `ErrorMessages`, que usa
+`java.util.ResourceBundle` para que el dominio siga sin depender de Spring. `ErrorMessagesTest` falla si un `throw`, un
+`super(...)` o un log del código tienen texto escrito a mano en lugar de una clave.
+
 ```json
 {
   "type": "about:blank",

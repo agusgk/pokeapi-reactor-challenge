@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.infrastructure.pokeapi.client;
 
+import com.betwarrior.trainer.domain.exception.ErrorMessages;
 import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
@@ -33,8 +34,8 @@ public class PokeApiGateway {
                 .retryWhen(retryTransientFailures())
                 .onErrorResume(WebClientResponseException.NotFound.class, notFound -> Mono.empty())
                 .map(mapper)
-                .doOnError(failure -> LOG.warn("Could not fetch {} {}: {}", resource.getSimpleName(), nameOrId,
-                        failure.toString()))
+                .doOnError(failure -> LOG.warn(ErrorMessages.text("log.catalog.fetch-failed", resource.getSimpleName(),
+                        nameOrId, failure.toString())))
                 .onErrorMap(CatalogUnavailableException::new);
     }
 

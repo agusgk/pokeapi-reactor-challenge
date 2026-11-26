@@ -1,7 +1,5 @@
 package com.betwarrior.trainer.domain.exception;
 
-import java.util.Arrays;
-
 /**
  * A broken business rule. The text shown to clients lives in messages.properties under {@link #messageKey()}, so the
  * domain only says what went wrong and with which values.
@@ -13,7 +11,7 @@ public abstract class DomainException extends RuntimeException {
     private final transient Object[] arguments;
 
     protected DomainException(String code, String messageKey, Object... arguments) {
-        super(messageKey + " " + Arrays.toString(arguments));
+        super(ErrorMessages.text(messageKey, arguments));
         this.code = code;
         this.messageKey = messageKey;
         this.arguments = arguments.clone();

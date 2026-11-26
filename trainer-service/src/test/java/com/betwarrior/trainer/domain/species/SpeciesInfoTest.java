@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.domain.species;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -29,7 +30,8 @@ class SpeciesInfoTest {
     @ParameterizedTest
     @ValueSource(ints = {-2, 9})
     void genderRateIsBounded(int rate) {
-        assertThatThrownBy(() -> new GenderRate(rate)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GenderRate(rate)).isInstanceOf(InvariantViolationException.class)
+                .hasMessage("Unknown gender rate: " + rate);
     }
 
     @Test
@@ -71,6 +73,6 @@ class SpeciesInfoTest {
     @Test
     void everySpeciesHasAnAbility() {
         assertThatThrownBy(() -> new SpeciesInfo(1, "x", List.of(), new Stats(1, 1, 1, 1, 1, 1), List.of(), Set.of(),
-                new GenderRate(0), new Sprites(null, null), null)).isInstanceOf(IllegalArgumentException.class);
+                new GenderRate(0), new Sprites(null, null), null)).isInstanceOf(InvariantViolationException.class);
     }
 }

@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.infrastructure.pokeapi.mapper;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import com.betwarrior.trainer.domain.pokemon.Item;
 import com.betwarrior.trainer.domain.pokemon.Stat;
 import com.betwarrior.trainer.domain.pokemon.Stats;
@@ -109,7 +110,7 @@ public final class PokeApiMapper {
     private static String requireName(String name) {
         if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH
                 || name.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("PokeAPI sent an invalid name: " + name);
+            throw new InvariantViolationException("error.invariant.invalid-name", name);
         }
         return name;
     }

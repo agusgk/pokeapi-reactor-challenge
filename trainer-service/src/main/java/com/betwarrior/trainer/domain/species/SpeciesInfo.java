@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.domain.species;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import com.betwarrior.trainer.domain.exception.RuleViolationException;
 import com.betwarrior.trainer.domain.pokemon.Stats;
 import java.util.List;
@@ -22,7 +23,7 @@ public record SpeciesInfo(
         abilities = List.copyOf(abilities);
         learnableMoves = Set.copyOf(learnableMoves);
         if (abilities.isEmpty()) {
-            throw new IllegalArgumentException("Species %s has no abilities".formatted(name));
+            throw new InvariantViolationException("error.invariant.no-abilities", name);
         }
     }
 

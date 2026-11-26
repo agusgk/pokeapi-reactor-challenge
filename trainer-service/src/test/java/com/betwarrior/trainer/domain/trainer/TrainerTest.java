@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.domain.trainer;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -73,7 +74,8 @@ class TrainerTest {
             PokemonId id = PokemonId.random();
             capture(id);
 
-            assertThatThrownBy(() -> capture(id)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> capture(id)).isInstanceOf(InvariantViolationException.class)
+                    .hasMessage("Pokemon " + id.value() + " was already captured");
         }
     }
 
@@ -267,8 +269,8 @@ class TrainerTest {
     @ParameterizedTest
     @ValueSource(ints = {-1, 0})
     void limitsMustBePositive(int limit) {
-        assertThatThrownBy(() -> new StoragePolicy(limit, 1)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new StoragePolicy(1, limit)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StoragePolicy(limit, 1)).isInstanceOf(InvariantViolationException.class);
+        assertThatThrownBy(() -> new StoragePolicy(1, limit)).isInstanceOf(InvariantViolationException.class);
     }
 
     private Location capture(PokemonId id) {

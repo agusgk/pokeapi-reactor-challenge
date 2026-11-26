@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.domain.trainer;
 
+import com.betwarrior.trainer.domain.exception.InvariantViolationException;
 import com.betwarrior.trainer.domain.exception.PokemonNotFoundException;
 import com.betwarrior.trainer.domain.exception.RuleViolationException;
 import com.betwarrior.trainer.domain.exception.SlotOccupiedException;
@@ -37,7 +38,7 @@ public final class Trainer {
 
     public Location capture(PokemonId pokemon, StoragePolicy policy) {
         if (owns(pokemon)) {
-            throw new IllegalStateException("Pokemon %s was already captured".formatted(pokemon.value()));
+            throw new InvariantViolationException("error.invariant.already-captured", pokemon.value());
         }
         return store(pokemon, locationForCapture(policy));
     }

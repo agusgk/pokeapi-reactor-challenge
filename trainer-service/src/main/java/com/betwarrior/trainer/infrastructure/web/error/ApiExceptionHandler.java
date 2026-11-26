@@ -1,5 +1,6 @@
 package com.betwarrior.trainer.infrastructure.web.error;
 
+import com.betwarrior.trainer.domain.exception.ErrorMessages;
 import com.betwarrior.trainer.application.exception.CatalogUnavailableException;
 import com.betwarrior.trainer.application.exception.ConcurrentUpdateException;
 import com.betwarrior.trainer.domain.exception.DomainException;
@@ -78,7 +79,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(Exception unexpected, ServerWebExchange exchange) {
-        LOG.error("Unexpected error", unexpected);
+        LOG.error(ErrorMessages.text("log.unexpected-error"), unexpected);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "UNEXPECTED_ERROR", message("error.unexpected", exchange));
     }
 
