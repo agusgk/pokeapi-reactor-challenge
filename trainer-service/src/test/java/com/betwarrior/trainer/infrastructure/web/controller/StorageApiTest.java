@@ -158,7 +158,13 @@ class StorageApiTest extends ApiTestSupport {
     void aSlotInTheBoxIsMalformed() {
         String pokemon = captured(pikachu());
 
-        expectProblem(move(pokemon, Map.of("location", "BOX", "slot", 1)), 400, "MALFORMED_REQUEST");
+        move(pokemon, Map.of("location", "BOX", "slot", 1))
+                .expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.code").isEqualTo("MALFORMED_REQUEST")
+                .jsonPath("$.errors.length()").isEqualTo(1)
+                .jsonPath("$.errors[0].field").isEqualTo("slot")
+                .jsonPath("$.errors[0].message").isEqualTo("is only allowed in the team");
     }
 
     @Test
