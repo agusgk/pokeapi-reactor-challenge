@@ -88,6 +88,7 @@ class StorageApiTest extends ApiTestSupport {
     @ValueSource(strings = {"page=-1", "size=0", "size=101", "page=x"})
     void rejectsInvalidPages(String query) {
         expectProblem(get("/box?" + query), 400, "MALFORMED_REQUEST");
+        get("/box?" + query).expectBody().jsonPath("$.errors[0].field").isEqualTo(query.split("=")[0]);
     }
 
     @Test

@@ -225,10 +225,10 @@ llevan un `code` estable para que el cliente no dependa del texto. Los que resue
 
 | Estado | Cuándo | Códigos |
 |--------|--------|---------|
-| 400 | Payload o parámetros mal formados. Cuando el JSON se pudo leer, incluye `errors` por campo | `MALFORMED_REQUEST` |
+| 400 | Payload o parámetros mal formados. Incluye `errors` con el campo y el problema (en un enum, los valores válidos), salvo que el JSON ni siquiera se pueda leer | `MALFORMED_REQUEST` |
 | 404 | El entrenador no tiene ese Pokémon | `POKEMON_NOT_FOUND` |
 | 409 | Estado actual incompatible | `STORAGE_FULL`, `TEAM_FULL`, `BOX_FULL`, `SLOT_OCCUPIED`, `CONCURRENT_UPDATE` |
-| 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `MISSING_ORIGIN_LOCATION`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
+| 422 | Regla de dominio violada | `UNKNOWN_SPECIES`, `UNKNOWN_ITEM`, `ABILITY_NOT_ALLOWED`, `GENDER_NOT_ALLOWED`, `MOVE_NOT_LEARNABLE`, `INVALID_MOVES`, `INVALID_INDIVIDUAL_VALUES`, `INVALID_EFFORT_VALUES`, `INVALID_LEVEL`, `NOT_A_POKEBALL`, `CAPTURE_IN_THE_FUTURE`, `CAPTURE_BEFORE_THE_FIRST_GAMES`, `MISSING_ORIGIN_LOCATION`, `INVALID_SLOT`, `NOT_IN_TEAM`, `INVALID_EVOLUTION` |
 | 503 | PokéAPI no responde. Incluye `Retry-After` | `CATALOG_UNAVAILABLE` |
 
 ## Configuración
@@ -274,7 +274,7 @@ También se migraron `javax.validation` → `jakarta.validation` y `PropertyNami
 | **Límites** | Equipo 6, como en los juegos. Baúl 30, el tamaño de una caja. Ambos configurables. Si se reduce un límite, nadie pierde Pokémon: solo se bloquean nuevos ingresos. |
 | **Equipo y baúl llenos** | No se puede mover entre ambos: hay que tener un lugar libre. El enunciado pide trasladar, no intercambiar. Un intercambio atómico sería la primera operación a agregar; requiere hacer diferible la constraint del slot. |
 | **Historial** | Es la metadata de captura (OT, Pokéball, fecha, nivel y ubicación), que la evolución no toca. Las especies anteriores no se guardan. Si hicieran falta, sería una tabla de evoluciones propia: no cambia el ejemplar. |
-| **Fecha de captura** | La informa el cliente, porque permite cargar capturas pasadas, y solo se rechaza el futuro. A diferencia del OT, no da derechos sobre el ejemplar. |
+| **Fecha de captura** | La informa el cliente, porque permite cargar capturas pasadas. Se rechaza el futuro y lo anterior al 27/02/1996, el lanzamiento de los primeros juegos. Se guarda con precisión de microsegundos, la de PostgreSQL. A diferencia del OT, no da derechos sobre el ejemplar. |
 | **Set de movimientos** | De 1 a 4, sin repetir. El enunciado solo fija el máximo: el mínimo es como en los juegos. Se valida que la especie pueda aprenderlos por algún método, sin mirar el nivel. |
 | **Objeto equipado** | Cualquier ítem que exista en PokéAPI. No se valida si tiene sentido equiparlo. |
 | **Entrenador** | Se crea implícitamente en su primera captura. Sin autenticación, `trainerId` viene en el path. Un entrenador desconocido tiene equipo y baúl vacíos (200). |

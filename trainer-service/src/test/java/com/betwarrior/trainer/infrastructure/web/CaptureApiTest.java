@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
 
 class CaptureApiTest extends ApiTestSupport {
 
@@ -154,7 +155,13 @@ class CaptureApiTest extends ApiTestSupport {
                 Arguments.of("origin.location", pikachuWithOrigin("location", "")),
                 Arguments.of("origin.location", pikachuWithOrigin("location", "x".repeat(101))),
                 Arguments.of("origin.location", pikachuWithOrigin("location", "a\u0000b")),
-                Arguments.of("origin.location", pikachuWithOrigin("location", "a\nb")));
+                Arguments.of("origin.location", pikachuWithOrigin("location", "a\nb")),
+                Arguments.of("nature", pikachuWith("nature", "FURIOUS")),
+                Arguments.of("gender", pikachuWith("gender", 0)),
+                Arguments.of("individualValues.hp", pikachuWith("individualValues", fractionalStats())),
+                Arguments.of("origin.level", pikachuWithOrigin("level", "five")),
+                Arguments.of("origin.capturedAt", pikachuWithOrigin("capturedAt", "yesterday")),
+                Arguments.of("moves[1]", pikachuWith("moves", List.of("surf", List.of()))));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -171,17 +178,39 @@ class CaptureApiTest extends ApiTestSupport {
     @ParameterizedTest
     @ValueSource(strings = {"{", "{\"nature\":\"FURIOUS\"}", "[]", ""})
     void unreadableBodiesAreBadRequests(String body) {
-        expectProblem(http.post().uri("/api/v1/trainers/{id}/pokemon", trainerId)
+        expectProblem(postRaw(body), 400, "MALFORMED_REQUEST");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{", "[]", ""})
+    void anUnreadableBodyBlamesNoField(String body) {
+        postRaw(body).expectBody().jsonPath("$.errors").doesNotExist();
+    }
+
+    private ResponseSpec postRaw(String body) {
+        return http.post().uri("/api/v1/trainers/{id}/pokemon", trainerId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(body)
-                .exchange(), 400, "MALFORMED_REQUEST");
+                .exchange();
+    }
+
+    @Test
+    void namesTheAcceptedValuesOfAnInvalidEnum() {
+        capture(pikachuWith("nature", "FURIOUS")).expectStatus().isBadRequest()
+                .expectBody()
+                .jsonPath("$.errors[0].message").value(message -> assertThat((String) message)
+                        .contains("HARDY").contains("QUIRKY"));
+    }
+
+    static Map<String, Object> fractionalStats() {
+        Map<String, Object> fractionalStats = stats(0, 1, 1, 1, 1, 1);
+        fractionalStats.put("hp", 31.9);
+        return fractionalStats;
     }
 
     static Stream<Map<String, Object>> silentlyCoercibleRequests() {
-        Map<String, Object> fractionalStats = stats(0, 1, 1, 1, 1, 1);
-        fractionalStats.put("hp", 31.9);
         return Stream.of(
-                pikachuWith("individualValues", fractionalStats),
+                pikachuWith("individualValues", fractionalStats()),
                 pikachuWithOrigin("level", 5.5),
                 pikachuWith("nature", 3),
                 pikachuWith("gender", 0));
