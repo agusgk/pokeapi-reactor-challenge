@@ -7,9 +7,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,6 +18,10 @@ import org.junit.jupiter.api.Test;
 class ErrorMessagesTest {
 
     private static final Pattern MESSAGE_KEY = Pattern.compile("[\"{]((?:error|validation)\\.[a-z0-9.-]+)[\"}]");
+    private static final Pattern SENTENCE = Pattern.compile("\"\\p{Alpha}[^\"\\n]* [^\"\\n]*\"");
+    private static final List<Path> EXCEPTIONS_SHOWN_TO_CLIENTS = List.of(
+            Path.of("src/main/java/com/betwarrior/trainer/domain/exception"),
+            Path.of("src/main/java/com/betwarrior/trainer/application/exception"));
 
     @Test
     void everyMessageUsedInTheCodeExists() {
@@ -33,20 +37,33 @@ class ErrorMessagesTest {
         assertThat(keysUsedInTheCode()).containsAll(errorMessages);
     }
 
+    @Test
+    void exceptionsShownToClientsCarryKeysInsteadOfText() {
+        Set<String> sentences = EXCEPTIONS_SHOWN_TO_CLIENTS.stream()
+                .flatMap(ErrorMessagesTest::javaFilesIn)
+                .flatMap(source -> matches(SENTENCE, source, 0))
+                .collect(Collectors.toSet());
+
+        assertThat(sentences).isEmpty();
+    }
+
     private static Set<String> keysUsedInTheCode() {
-        try (Stream<Path> sources = Files.walk(Path.of("src/main/java"))) {
-            return sources.filter(path -> path.toString().endsWith(".java"))
-                    .flatMap(ErrorMessagesTest::errorKeysIn)
-                    .collect(Collectors.toSet());
+        return javaFilesIn(Path.of("src/main/java"))
+                .flatMap(source -> matches(MESSAGE_KEY, source, 1))
+                .collect(Collectors.toSet());
+    }
+
+    private static Stream<Path> javaFilesIn(Path directory) {
+        try (Stream<Path> files = Files.walk(directory)) {
+            return files.filter(path -> path.toString().endsWith(".java")).toList().stream();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static Stream<String> errorKeysIn(Path source) {
+    private static Stream<String> matches(Pattern pattern, Path source, int group) {
         try {
-            Matcher keys = MESSAGE_KEY.matcher(Files.readString(source));
-            return keys.results().map(key -> key.group(1));
+            return pattern.matcher(Files.readString(source)).results().map(match -> match.group(group));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

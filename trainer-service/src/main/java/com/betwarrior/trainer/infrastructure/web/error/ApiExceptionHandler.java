@@ -64,7 +64,8 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ProblemDetail handle(ConcurrentUpdateException conflict, ServerWebExchange exchange) {
-        return problem(HttpStatus.CONFLICT, "CONCURRENT_UPDATE", message("error.concurrent-update", exchange));
+        return problem(HttpStatus.CONFLICT, "CONCURRENT_UPDATE",
+                message(ConcurrentUpdateException.MESSAGE_KEY, exchange));
     }
 
     @ExceptionHandler
@@ -72,7 +73,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
                 .body(problem(HttpStatus.SERVICE_UNAVAILABLE, "CATALOG_UNAVAILABLE",
-                        message("error.catalog.unavailable", exchange)));
+                        message(CatalogUnavailableException.MESSAGE_KEY, exchange)));
     }
 
     @ExceptionHandler
